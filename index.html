@@ -1,0 +1,1457 @@
+<!DOCTYPE html>
+<html lang="bn" class="scroll-smooth" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ads Widget v4.0 — Production Level Ad Banner System</title>
+  <meta name="description" content="Shadow DOM + fetch() based production-level ad widget. Responsive, trackable, theme-aware ad banner system for modern websites." />
+
+  <!-- FIX #13: Open Graph & Twitter Card -->
+  <meta property="og:title" content="Ads Widget v4.0 — Production Level Ad Banner System" />
+  <meta property="og:description" content="Shadow DOM + fetch() দিয়ে তৈরি প্রোডাকশন লেভেলের অ্যাড উইজেট। iframe নেই, CSS কনফ্লিক্ট নেই।" />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://adscdn.pages.dev/" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Ads Widget v4.0" />
+  <meta name="twitter:description" content="Production Level Ad Banner System — Shadow DOM + fetch()" />
+
+  <!-- Theme: prevent flash of wrong theme -->
+  <script>
+    (function(){try{var t=localStorage.getItem("ads-widget-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t);else if(window.matchMedia&&window.matchMedia("(prefers-color-scheme:light)").matches)document.documentElement.setAttribute("data-theme","light");}catch(e){}})();
+  </script>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230d9488'/%3E%3Cpath d='M18 6l-2 8h6l-8 12 2-8h-6z' fill='%23ffffff' stroke='%23ffffff' stroke-width='0.5' stroke-linejoin='round'/%3E%3C/svg%3E" />
+
+  <!-- FIX #2 & #7: preconnect + link tags (not @import) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="preconnect" href="https://cdn.tailwindcss.com" />
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" />
+
+  <!-- FIX #12: Bengali font fallback (Noto Sans Bengali) -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600;700&family=Noto+Sans+Bengali:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              dark: '#0a0e1f',
+              deeper: '#1a1f3a',
+              card: '#111726',
+              border: 'rgba(255,255,255,0.08)',
+              cyan: '#2dd4bf',       /* teal-400 — brand accent */
+              cyanDark: '#0d9488',   /* teal-600 */
+              indigo: '#0d9488',     /* teal-600 — main brand */
+              indigoLight: '#14b8a6',/* teal-500 */
+              indigoDark: '#0f766e', /* teal-700 */
+              violet: '#06b6d4',     /* cyan-500 — gradient end */
+              red: '#ff3333',
+              text: '#94a3b8',
+              heading: '#ffffff',
+            }
+          },
+          fontFamily: {
+            sans: ['"Noto Sans Bengali"', 'Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['"JetBrains Mono"', '"Fira Code"', 'monospace'],
+          },
+          animation: {
+            'fade-in-up':        'fadeInUp 0.6s ease-out forwards',
+            'fade-in-up-d1':     'fadeInUp 0.6s ease-out 0.2s forwards',
+            'fade-in-up-d2':     'fadeInUp 0.6s ease-out 0.4s forwards',
+            'fade-in-up-d3':     'fadeInUp 0.6s ease-out 0.6s forwards',
+            'blink':             'blink 1.2s infinite',
+            'pulse-slow':        'pulse 4s ease-in-out infinite',
+          },
+          keyframes: {
+            fadeInUp: {
+              '0%':   { opacity: '0', transform: 'translateY(30px)' },
+              '100%': { opacity: '1', transform: 'translateY(0)' },
+            },
+            blink: {
+              '0%, 100%': { opacity: '1' },
+              '50%':      { opacity: '0.3' },
+            },
+          },
+        }
+      }
+    };
+  </script>
+
+  <style>
+    /* ── Scrollbar ── */
+    * { scrollbar-width: thin; scrollbar-color: #1e293b #0a0e1f; }
+    ::-webkit-scrollbar { width: 8px; }
+    ::-webkit-scrollbar-track { background: #0a0e1f; }
+    ::-webkit-scrollbar-thumb { background: #1e293b; border-radius: 4px; }
+    ::-webkit-scrollbar-thumb:hover { background: #334155; }
+
+    /* ── Glass (FIX #3: no border here, navbar handles its own) ── */
+    .glass {
+      background: rgba(17, 23, 38, 0.6);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+    }
+    .glass-nav {
+      background: rgba(10, 14, 31, 0.85);
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+    }
+
+    /* ── Gradients ── */
+    .gradient-text {
+      background: linear-gradient(135deg, #2dd4bf 0%, #0d9488 50%, #06b6d4 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    .gradient-bg { background: linear-gradient(160deg, #0a0e1f 0%, #1a1f3a 50%, #0f1326 100%); }
+    .gradient-card {
+      background: linear-gradient(145deg, rgba(17, 23, 38, 0.8), rgba(26, 31, 58, 0.4));
+    }
+
+    /* ── Code Blocks ── */
+    .code-block {
+      background: #0d1224;
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      border-radius: 12px;
+      overflow: hidden;
+    }
+    .code-block pre {
+      padding: 1.25rem;
+      overflow-x: auto;
+      font-size: 0.8rem;
+      line-height: 1.7;
+      -webkit-overflow-scrolling: touch;
+    }
+    .code-header {
+      padding: 0.6rem 1rem;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    /* ── Terminal Dots ── */
+    .dot-red    { width: 10px; height: 10px; border-radius: 50%; background: #ff5f57; display: inline-block; flex-shrink: 0; }
+    .dot-yellow { width: 10px; height: 10px; border-radius: 50%; background: #febc2e; display: inline-block; flex-shrink: 0; }
+    .dot-green  { width: 10px; height: 10px; border-radius: 50%; background: #28c840; display: inline-block; flex-shrink: 0; }
+
+    /* ── Feature Cards ── */
+    .feature-card { transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1); }
+    .feature-card:hover {
+      transform: translateY(-6px);
+      border-color: rgba(13, 148, 136, 0.25);
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.3), 0 0 0 1px rgba(13, 148, 136, 0.12);
+    }
+    .feature-card:hover .feature-icon { color: #2dd4bf; transform: scale(1.1); }
+    .feature-icon { transition: all 0.4s ease; }
+
+    /* ── Step Connector Line ── */
+    .step-line { position: relative; }
+    .step-line::before {
+      content: '';
+      position: absolute;
+      left: 23px;
+      top: 50px;
+      bottom: -20px;
+      width: 2px;
+      background: linear-gradient(to bottom, rgba(13, 148, 136, 0.35), transparent);
+    }
+
+    /* ── Table Rows ── */
+    .comparison-row { transition: background 0.2s ease; }
+    .comparison-row:hover { background: rgba(13, 148, 136, 0.04); }
+
+    /* ── Buttons ── */
+    .btn-primary-custom {
+      background: linear-gradient(135deg, #0d9488, #06b6d4);
+      color: #ffffff;
+      font-weight: 700;
+      transition: all 0.3s ease;
+      position: relative;
+      overflow: hidden;
+    }
+    .btn-primary-custom::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(135deg, #06b6d4, #0d9488);
+      opacity: 0;
+      transition: opacity 0.3s;
+    }
+    .btn-primary-custom:hover::before { opacity: 1; }
+    .btn-primary-custom:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 25px rgba(13, 148, 136, 0.45);
+    }
+    .btn-primary-custom:focus-visible {
+      outline: 2px solid #2dd4bf;
+      outline-offset: 3px;
+    }
+    .btn-primary-custom span { position: relative; z-index: 1; }
+
+    .btn-outline-custom {
+      border: 1px solid rgba(45, 212, 191, 0.35);
+      color: #2dd4bf;
+      font-weight: 600;
+      transition: all 0.3s ease;
+      background: transparent;
+    }
+    .btn-outline-custom:hover {
+      background: rgba(13, 148, 136, 0.12);
+      border-color: #2dd4bf;
+      transform: translateY(-2px);
+    }
+    .btn-outline-custom:focus-visible {
+      outline: 2px solid #2dd4bf;
+      outline-offset: 3px;
+    }
+
+    /* ── Grid Background ── */
+    .grid-bg {
+      background-image: radial-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+      background-size: 40px 40px;
+    }
+
+    /* ── Scroll Reveal ── */
+    .section-hidden { opacity: 0; transform: translateY(40px); transition: all 0.8s cubic-bezier(0.4, 0, 0.2, 1); }
+    .section-visible { opacity: 1; transform: translateY(0); }
+
+    /* ── Toast (FIX #9: mobile-safe positioning) ── */
+    .copy-toast {
+      position: fixed;
+      bottom: 1rem;
+      right: 1rem;
+      left: 1rem;
+      z-index: 9999;
+      transform: translateY(100px);
+      opacity: 0;
+      transition: all 0.4s ease;
+      pointer-events: none;
+    }
+    @media (min-width: 640px) {
+      .copy-toast { left: auto; bottom: 2rem; right: 2rem; }
+    }
+    .copy-toast.show { transform: translateY(0); opacity: 1; }
+
+    /* ── FIX #6: Respect reduced motion ── */
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+      }
+      .section-hidden { opacity: 1; transform: none; }
+      html { scroll-behavior: auto; }
+    }
+
+    /* ═══════════════════════════════════════
+       LIGHT MODE OVERRIDES
+       ═══════════════════════════════════════ */
+    [data-theme="light"] {
+      --bg-primary: #f8fafc;
+      --bg-secondary: #f1f5f9;
+      --bg-card: #ffffff;
+      --bg-glass: rgba(255, 255, 255, 0.75);
+      --bg-glass-nav: rgba(255, 255, 255, 0.88);
+      --border-color: rgba(0, 0, 0, 0.08);
+      --border-hover: rgba(0, 0, 0, 0.14);
+      --text-primary: #0f172a;
+      --text-secondary: #475569;
+      --text-muted: #94a3b8;
+      --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.06);
+      --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.08);
+      --shadow-lg: 0 12px 40px rgba(0, 0, 0, 0.1);
+    }
+
+    /* ── Theme Transition ── */
+    html.transitioning,
+    html.transitioning *,
+    html.transitioning *::before,
+    html.transitioning *::after {
+      transition: background-color 0.35s ease, color 0.35s ease, border-color 0.35s ease, box-shadow 0.35s ease !important;
+    }
+
+    /* ── Light: Body ── */
+    [data-theme="light"] .gradient-bg {
+      background: linear-gradient(160deg, #f8fafc 0%, #eef2ff 50%, #f1f5f9 100%);
+      color: var(--text-secondary);
+    }
+    [data-theme="light"] ::-webkit-scrollbar { width: 8px; }
+    [data-theme="light"] ::-webkit-scrollbar-track { background: #f1f5f9; }
+    [data-theme="light"] ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+    [data-theme="light"] ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+    /* ── Light: Glass ── */
+    [data-theme="light"] .glass {
+      background: var(--bg-glass);
+      border-color: var(--border-color);
+    }
+    [data-theme="light"] .glass-nav {
+      background: var(--bg-glass-nav);
+      border-bottom-color: var(--border-color);
+    }
+
+    /* ── Light: Gradient Text ── */
+    [data-theme="light"] .gradient-text {
+      background: linear-gradient(135deg, #0f766e, #0891b2);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    /* ── Light: Code Block ── */
+    [data-theme="light"] .code-block {
+      background: #1e1b4b;
+      border-color: rgba(13, 148, 136, 0.2);
+    }
+    [data-theme="light"] .code-header {
+      border-bottom-color: rgba(255, 255, 255, 0.1);
+    }
+
+    /* ── Light: Feature Card ── */
+    [data-theme="light"] .gradient-card {
+      background: var(--bg-card);
+    }
+    [data-theme="light"] .feature-card {
+      border-color: var(--border-color);
+      box-shadow: var(--shadow-sm);
+    }
+    [data-theme="light"] .feature-card:hover {
+      border-color: rgba(13, 148, 136, 0.35);
+      box-shadow: 0 12px 30px rgba(13, 148, 136, 0.10), 0 0 0 1px rgba(13, 148, 136, 0.18);
+    }
+
+    /* ── Light: Grid Background ── */
+    [data-theme="light"] .grid-bg {
+      background-image: radial-gradient(rgba(13, 148, 136, 0.06) 1px, transparent 1px);
+    }
+
+    /* ── Light: Text Overrides ── */
+    [data-theme="light"] .text-white { color: var(--text-primary) !important; }
+    [data-theme="light"] .text-gray-300 { color: #cbd5e1 !important; }
+    [data-theme="light"] .text-gray-500 { color: #64748b !important; }
+    [data-theme="light"] .text-gray-600 { color: #64748b !important; }
+    [data-theme="light"] .text-brand-text { color: var(--text-secondary) !important; }
+    [data-theme="light"] .text-brand-heading { color: var(--text-primary) !important; }
+
+    /* ── Light: Borders ── */
+    [data-theme="light"] .border-white\/5 { border-color: var(--border-color) !important; }
+    [data-theme="light"] .border-y { border-color: var(--border-color) !important; }
+
+    /* ── Light: Buttons ── */
+    [data-theme="light"] .btn-outline-custom {
+      border-color: rgba(13, 148, 136, 0.4);
+      color: #0d9488;
+    }
+    [data-theme="light"] .btn-outline-custom:hover {
+      background: rgba(13, 148, 136, 0.1);
+      border-color: #0d9488;
+    }
+    [data-theme="light"] .hover\:bg-white\/5:hover { background: rgba(0, 0, 0, 0.04) !important; }
+
+    /* ── Light: Step Circle ── */
+    [data-theme="light"] .step-line::before {
+      background: linear-gradient(to bottom, rgba(13, 148, 136, 0.35), transparent);
+    }
+
+    /* ── Light: Comparison Table ── */
+    [data-theme="light"] .comparison-row:hover { background: rgba(13, 148, 136, 0.05); }
+
+    /* ── Light: Copy Toast ── */
+    [data-theme="light"] .copy-toast {
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      box-shadow: var(--shadow-lg);
+    }
+
+    /* ── Light: Glow Effects ── */
+    [data-theme="light"] .bg-brand-cyan\/5 { background-color: rgba(99, 102, 241, 0.07) !important; }
+    [data-theme="light"] .bg-cyan-500\/5 { background-color: rgba(13, 148, 136, 0.05) !important; }
+
+    /* ── Light: Specific Elements ── */
+    [data-theme="light"] .bg-green-500\/20 { background-color: rgba(34, 197, 94, 0.12) !important; }
+    [data-theme="light"] .bg-brand-cyan\/10 { background-color: rgba(13, 148, 136, 0.10) !important; }
+    [data-theme="light"] .bg-brand-cyan\/20 { background-color: rgba(13, 148, 136, 0.20) !important; }
+    [data-theme="light"] .bg-brand-cyan\/\[0\.03\] { background-color: rgba(13, 148, 136, 0.04) !important; }
+    [data-theme="light"] .border-brand-cyan\/20 { border-color: rgba(13, 148, 136, 0.25) !important; }
+
+    /* ── Light: Text Brand Cyan → Indigo ── */
+    [data-theme="light"] .text-brand-cyan { color: #0d9488 !important; }
+
+    /* ── Theme Toggle Button ── */
+    .theme-toggle {
+      position: relative;
+      width: 44px;
+      height: 26px;
+      border-radius: 13px;
+      background: #334155;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      cursor: pointer;
+      transition: all 0.3s ease;
+      flex-shrink: 0;
+    }
+    [data-theme="light"] .theme-toggle {
+      background: #cbd5e1;
+      border-color: rgba(0, 0, 0, 0.1);
+    }
+    .theme-toggle-knob {
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #fbbf24;
+      transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .theme-toggle-knob i {
+      font-size: 10px;
+      color: #92400e;
+      transition: all 0.3s ease;
+    }
+    [data-theme="light"] .theme-toggle-knob {
+      left: 21px;
+      background: #60a5fa;
+    }
+    [data-theme="light"] .theme-toggle-knob i {
+      color: #1e3a5f;
+    }
+
+    /* ── Responsive Code Block ── */
+    @media (max-width: 768px) {
+      .code-block pre { font-size: 0.7rem; padding: 0.8rem; }
+      .step-line::before { left: 19px; top: 40px; }
+    }
+    @media (max-width: 480px) {
+      .code-block pre { font-size: 0.65rem; padding: 0.6rem; letter-spacing: -0.01em; }
+    }
+  </style>
+</head>
+
+<body class="gradient-bg text-brand-text font-sans antialiased">
+
+  <!-- ═══════════════════════════════════════════
+       TOAST
+       ═══════════════════════════════════════════ -->
+  <div id="copyToast" class="copy-toast glass rounded-xl px-5 py-3 flex items-center justify-center sm:justify-start gap-3" role="status" aria-live="polite">
+    <i class="bi bi-check-circle-fill text-green-400 text-lg flex-shrink-0"></i>
+    <span class="text-sm text-white font-medium">কোড কপি হয়ে গেছে!</span>
+  </div>
+
+  <!-- ═══════════════════════════════════════════
+       NAVBAR (FIX #1: md:h-[72px], FIX #3: separate glass-nav)
+       ═══════════════════════════════════════════ -->
+  <nav id="navbar" class="fixed top-0 left-0 right-0 z-50 transition-all duration-300" role="navigation" aria-label="প্রধান নেভিগেশন">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex items-center justify-between h-14 sm:h-16 md:h-[72px]">
+
+        <!-- Logo -->
+        <a href="#" class="flex items-center gap-2 group" aria-label="Ads Widget হোমপেজ">
+          <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-lg bg-gradient-to-br from-brand-indigo to-brand-violet flex items-center justify-center transition-transform duration-300 group-hover:scale-110">
+            <i class="bi bi-lightning-charge-fill text-white text-base sm:text-lg"></i>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <span class="text-white font-bold text-sm sm:text-base tracking-tight">Ads Widget</span>
+            <span class="text-brand-cyan font-bold text-[10px] sm:text-xs bg-brand-cyan/10 px-1.5 py-0.5 rounded">v4.0</span>
+          </div>
+        </a>
+
+        <!-- Desktop Nav -->
+        <div class="hidden md:flex items-center gap-1">
+          <a href="#features" class="px-3 py-2 text-sm text-brand-text hover:text-white transition-colors rounded-lg hover:bg-white/5">ফিচার</a>
+          <a href="#how-it-works" class="px-3 py-2 text-sm text-brand-text hover:text-white transition-colors rounded-lg hover:bg-white/5">কিভাবে কাজ করে</a>
+          <a href="#code" class="px-3 py-2 text-sm text-brand-text hover:text-white transition-colors rounded-lg hover:bg-white/5">কোড</a>
+          <a href="#comparison" class="px-3 py-2 text-sm text-brand-text hover:text-white transition-colors rounded-lg hover:bg-white/5">তুলনা</a>
+          <!-- Theme Toggle (Desktop) -->
+          <button id="themeToggleDesktop" class="theme-toggle ml-2" aria-label="থিম পরিবর্তন করুন" role="switch" aria-checked="false">
+            <span class="theme-toggle-knob"><i class="bi bi-moon-stars-fill"></i></span>
+          </button>
+          <a href="https://adscdn.pages.dev/ads-widget.v4.0.js" class="ml-2 btn-primary-custom px-5 py-2 rounded-full text-sm" download>
+            <span class="flex items-center gap-2"><i class="bi bi-download"></i> ডাউনলোড</span>
+          </a>
+        </div>
+
+        <!-- Mobile: Theme Toggle + Menu Button -->
+        <div class="md:hidden flex items-center gap-2">
+          <button id="themeToggleMobile" class="theme-toggle" aria-label="থিম পরিবর্তন করুন" role="switch" aria-checked="false">
+            <span class="theme-toggle-knob"><i class="bi bi-moon-stars-fill"></i></span>
+          </button>
+          <button id="mobileMenuBtn" class="w-10 h-10 flex items-center justify-center rounded-lg text-brand-text hover:text-white hover:bg-white/5 transition-colors" aria-label="মেনু খুলুন" aria-expanded="false" aria-controls="mobileMenu">
+            <i class="bi bi-list text-2xl" id="menuIcon"></i>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Mobile Menu -->
+    <div id="mobileMenu" class="md:hidden hidden glass mx-3 sm:mx-4 mb-3 rounded-2xl p-3 sm:p-4 space-y-1" role="menu">
+      <a href="#features" class="block px-4 py-2.5 text-sm text-brand-text hover:text-white hover:bg-white/5 rounded-xl transition-colors" role="menuitem">ফিচার</a>
+      <a href="#how-it-works" class="block px-4 py-2.5 text-sm text-brand-text hover:text-white hover:bg-white/5 rounded-xl transition-colors" role="menuitem">কিভাবে কাজ করে</a>
+      <a href="#code" class="block px-4 py-2.5 text-sm text-brand-text hover:text-white hover:bg-white/5 rounded-xl transition-colors" role="menuitem">কোড</a>
+      <a href="#comparison" class="block px-4 py-2.5 text-sm text-brand-text hover:text-white hover:bg-white/5 rounded-xl transition-colors" role="menuitem">তুলনা</a>
+      <div class="pt-2 border-t border-white/5 mt-2">
+        <a href="https://adscdn.pages.dev/demo" class="block text-center btn-primary-custom px-5 py-2.5 rounded-xl text-sm">
+          <span class="flex items-center justify-center gap-2"><i class="bi bi-eye"></i> লাইভ ডেমো</span>
+        </a>
+      </div>
+    </div>
+  </nav>
+
+  <!-- FIX #10: Semantic <main> landmark -->
+  <main>
+
+    <!-- ═══════════════════════════════════════════
+         HERO
+         ═══════════════════════════════════════════ -->
+    <section class="relative min-h-screen flex items-center justify-center pt-20 pb-16 sm:pt-24 sm:pb-20 px-4 overflow-hidden" aria-label="হিরো">
+
+      <!-- Background Effects -->
+      <div class="absolute inset-0 grid-bg opacity-50" aria-hidden="true"></div>
+      <div class="absolute top-1/4 left-1/4 w-60 h-60 sm:w-72 sm:h-72 md:w-96 md:h-96 bg-brand-cyan/5 rounded-full blur-3xl animate-pulse-slow" aria-hidden="true"></div>
+      <div class="absolute bottom-1/4 right-1/4 w-48 h-48 sm:w-60 sm:h-60 md:w-80 md:h-80 bg-brand-indigo/5 rounded-full blur-3xl animate-pulse-slow" style="animation-delay:2s" aria-hidden="true"></div>
+
+      <div class="relative max-w-5xl mx-auto text-center w-full">
+
+        <!-- Badge -->
+        <div class="inline-flex items-center gap-2 px-3 sm:px-4 py-1.5 rounded-full bg-brand-cyan/10 border border-brand-cyan/20 text-brand-cyan text-[11px] sm:text-xs font-semibold mb-6 sm:mb-8 opacity-0 animate-fade-in-up">
+          <span class="w-2 h-2 rounded-full bg-brand-cyan animate-blink flex-shrink-0"></span>
+          v4.0 রিলিজড — ৬টি নতুন প্রোডাকশন ফিচার
+        </div>
+
+        <!-- Title -->
+        <h1 class="text-[1.75rem] sm:text-4xl md:text-5xl lg:text-6xl xl:text-7xl font-black text-white leading-[1.15] sm:leading-tight mb-5 sm:mb-6 opacity-0 animate-fade-in-up-d1">
+          প্রোডাকশন লেভেলের<br>
+          <span class="gradient-text">অ্যাড ব্যানার উইজেট</span>
+        </h1>
+
+        <!-- Subtitle -->
+        <p class="text-sm sm:text-base md:text-lg lg:text-xl text-brand-text max-w-2xl mx-auto mb-8 sm:mb-10 leading-relaxed px-2 opacity-0 animate-fade-in-up-d2">
+          Shadow DOM + fetch() দিয়ে তৈরি। iframe নেই, CSS কনফ্লিক্ট নেই, cutting নেই।
+          মোবাইল থেকে ডেস্কটপ — সব ডিভাইসে পারফেক্ট।
+        </p>
+
+        <!-- CTA Buttons -->
+        <div class="flex flex-col sm:flex-row items-center justify-center gap-3 sm:gap-4 mb-12 sm:mb-16 px-4 sm:px-0 opacity-0 animate-fade-in-up-d3">
+          <a href="#code" class="btn-primary-custom px-7 sm:px-8 py-3 sm:py-3.5 rounded-full text-sm sm:text-base w-full sm:w-auto">
+            <span class="flex items-center justify-center gap-2">
+              <i class="bi bi-arrow-down-circle"></i> কোড দেখুন
+            </span>
+          </a>
+          <a href="https://adscdn.pages.dev/demo" target="_blank" rel="noopener noreferrer" class="btn-outline-custom px-8 sm:px-10 py-3.5 sm:py-4 rounded-full text-sm sm:text-base w-full sm:w-auto">
+            <span class="flex items-center justify-center gap-2">
+              <i class="bi bi-eye"></i> লাইভ ডেমো
+            </span>
+          </a>
+        </div>
+
+        <!-- Hero Code Preview -->
+        <div class="max-w-xl sm:max-w-2xl mx-auto opacity-0 animate-fade-in-up-d3">
+          <div class="code-block shadow-2xl shadow-black/40">
+            <div class="code-header">
+              <div class="flex items-center gap-2">
+                <span class="dot-red"></span>
+                <span class="dot-yellow"></span>
+                <span class="dot-green"></span>
+                <span class="text-[11px] sm:text-xs text-brand-text ml-2 font-mono">index.html</span>
+              </div>
+              <button onclick="copyCode('heroCode')" class="text-[11px] sm:text-xs text-brand-text hover:text-brand-cyan transition-colors flex items-center gap-1 focus:outline-none focus-visible:text-brand-cyan" aria-label="কোড কপি করুন">
+                <i class="bi bi-clipboard"></i> কপি
+              </button>
+            </div>
+            <pre class="text-gray-300 font-mono text-xs sm:text-sm"><code id="heroCode"><span class="text-gray-500">&lt;!-- শুধু ২ লাইন — ব্যস, কাজ শুরু! --&gt;</span>
+<span class="text-pink-400">&lt;script&gt;</span>
+  window.adsClickUrl = <span class="text-green-400">"https://your-link.com"</span>;
+  window.adsRefreshInterval = <span class="text-orange-400">8</span>;
+<span class="text-pink-400">&lt;/script&gt;</span>
+<span class="text-pink-400">&lt;script src=</span><span class="text-green-400">"https://adscdn.pages.dev/ads-widget.v4.0.js"</span> <span class="text-orange-400">defer</span><span class="text-pink-400">&gt;&lt;/script&gt;</span></code></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ═══════════════════════════════════════════
+         STATS
+         ═══════════════════════════════════════════ -->
+    <section class="relative py-10 sm:py-12 md:py-16 border-y border-white/5" aria-label="পরিসংখ্যান">
+      <div class="max-w-5xl sm:max-w-6xl mx-auto px-4">
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-5 sm:gap-6 md:gap-8">
+          <div class="text-center section-hidden">
+            <div class="text-2xl sm:text-3xl md:text-4xl font-black text-white mb-1" data-count="11">0</div>
+            <div class="text-[11px] sm:text-xs sm:text-sm text-brand-text">অ্যাড ব্যানার</div>
+          </div>
+          <div class="text-center section-hidden">
+            <div class="text-2xl sm:text-3xl md:text-4xl font-black text-white mb-1" data-count="5">0</div>
+            <div class="text-[11px] sm:text-xs sm:text-sm text-brand-text">রেসপন্সিভ ব্রেকপয়েন্ট</div>
+          </div>
+          <div class="text-center section-hidden">
+            <div class="text-2xl sm:text-3xl md:text-4xl font-black text-white mb-1" data-count="6">0</div>
+            <div class="text-[11px] sm:text-xs sm:text-sm text-brand-text">v4.0 নতুন ফিচার</div>
+          </div>
+          <div class="text-center section-hidden">
+            <!-- FIX #15: consistent counter display -->
+            <div class="text-2xl sm:text-3xl md:text-4xl font-black text-white mb-1">
+              <span class="inline-block w-4 md:w-5 h-4 md:h-5 rounded-full bg-green-500/20 flex items-center justify-center mx-auto">
+                <i class="bi bi-check-lg text-green-400 text-xs sm:text-sm md:text-base"></i>
+              </span>
+            </div>
+            <div class="text-[11px] sm:text-xs sm:text-sm text-brand-text">iframe overhead</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ═══════════════════════════════════════════
+         FEATURES
+         ═══════════════════════════════════════════ -->
+    <section id="features" class="relative py-16 sm:py-20 md:py-28 px-4" aria-labelledby="features-title">
+      <div class="absolute inset-0 grid-bg opacity-30" aria-hidden="true"></div>
+      <div class="relative max-w-6xl mx-auto">
+
+        <div class="text-center mb-10 sm:mb-14 md:mb-20 section-hidden">
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-brand-cyan/10 text-brand-cyan text-[11px] sm:text-xs font-semibold mb-3 sm:mb-4">
+            <i class="bi bi-stars"></i> v4.0 ফিচার
+          </div>
+          <h2 id="features-title" class="text-2xl sm:text-3xl md:text-4xl lg:text-5xl font-black text-white mb-3 sm:mb-4">
+            সবকিছু একটি <span class="gradient-text">ছোট JS</span> ফাইলে
+          </h2>
+          <p class="text-brand-text max-w-xl mx-auto text-sm sm:text-base">
+            iframe ছাড়াই, Shadow DOM দিয়ে পূর্ণ CSS আইসোলেশন। প্রোডাকশনের জন্য তৈরি।
+          </p>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5 md:gap-6">
+
+          <div class="feature-card gradient-card rounded-2xl p-5 sm:p-6 md:p-7 border border-white/5 section-hidden">
+            <div class="feature-icon w-11 h-11 sm:w-12 sm:h-12 rounded-xl bg-brand-cyan/10 flex items-center justify-center text-brand-cyan text-xl sm:text-2xl mb-4 sm:mb-5">
+              <i class="bi bi-graph-up-arrow"></i>
+            </div>
+            <h3 class="text-white font-bold text-base sm:text-lg mb-2">ক্লিক ও ইম্প্রেশন ট্র্যাকিং</h3>
+            <p class="text-brand-text text-xs sm:text-sm leading-relaxed">
+              <code class="text-brand-cyan text-[11px] sm:text-xs">sendBeacon()</code> দিয়ে analytics endpoint এ রিয়েল-টাইম ডাটা পাঠায়। পেজ আনলোডেও নির্ভরযোগ্য — Image fallback সহ।
+            </p>
+          </div>
+
+          <div class="feature-card gradient-card rounded-2xl p-5 sm:p-6 md:p-7 border border-white/5 section-hidden">
+            <div class="feature-icon w-11 h-11 sm:w-12 sm:h-12 rounded-xl bg-brand-cyan/10 flex items-center justify-center text-brand-cyan text-xl sm:text-2xl mb-4 sm:mb-5">
+              <i class="bi bi-arrow-repeat"></i>
+            </div>
+            <h3 class="text-white font-bold text-base sm:text-lg mb-2">অ্যাড রোটেশন / ক্যারোসেল</h3>
+            <p class="text-brand-text text-xs sm:text-sm leading-relaxed">
+              নির্দিষ্ট সেকেন্ড পর পর অটো-পরিবর্তন। Fade-out, fetch, fade-in স্মুথ ট্রানজিশন। Tab hidden হলে পজ করে।
+            </p>
+          </div>
+
+          <div class="feature-card gradient-card rounded-2xl p-5 sm:p-6 md:p-7 border border-white/5 section-hidden">
+            <div class="feature-icon w-11 h-11 sm:w-12 sm:h-12 rounded-xl bg-brand-cyan/10 flex items-center justify-center text-brand-cyan text-xl sm:text-2xl mb-4 sm:mb-5">
+              <i class="bi bi-fingerprint"></i>
+            </div>
+            <h3 class="text-white font-bold text-base sm:text-lg mb-2">সেশন ডুপ্লিকেট এড়ানো</h3>
+            <p class="text-brand-text text-xs sm:text-sm leading-relaxed">
+              <code class="text-brand-cyan text-[11px] sm:text-xs">sessionStorage</code> এ ট্র্যাক করে একই সেশনে একই অ্যাড বারবার দেখায় না। নতুন ট্যাব = নতুন ক্রম।
+            </p>
+          </div>
+
+          <div class="feature-card gradient-card rounded-2xl p-5 sm:p-6 md:p-7 border border-white/5 section-hidden">
+            <div class="feature-icon w-11 h-11 sm:w-12 sm:h-12 rounded-xl bg-brand-cyan/10 flex items-center justify-center text-brand-cyan text-xl sm:text-2xl mb-4 sm:mb-5">
+              <i class="bi bi-eye"></i>
+            </div>
+            <h3 class="text-white font-bold text-base sm:text-lg mb-2">ইম্প্রেশন ট্র্যাকিং পিক্সেল</h3>
+            <p class="text-brand-text text-xs sm:text-sm leading-relaxed">
+              অ্যাড লোড হলে Shadow DOM এর ভিতর 1x1 অদৃশ্য <code class="text-brand-cyan text-[11px] sm:text-xs">&lt;img&gt;</code> রেন্ডার। সার্ভারে গুনলেই impression count পাওয়া যায়।
+            </p>
+          </div>
+
+          <div class="feature-card gradient-card rounded-2xl p-5 sm:p-6 md:p-7 border border-white/5 section-hidden">
+            <div class="feature-icon w-11 h-11 sm:w-12 sm:h-12 rounded-xl bg-brand-cyan/10 flex items-center justify-center text-brand-cyan text-xl sm:text-2xl mb-4 sm:mb-5">
+              <i class="bi bi-arrow-clockwise"></i>
+            </div>
+            <h3 class="text-white font-bold text-base sm:text-lg mb-2">রিট্রাই লজিক</h3>
+            <p class="text-brand-text text-xs sm:text-sm leading-relaxed">
+              fetch ব্যর্থ হলে অটোমেটিক্যালি ভিন্ন অ্যাড দিয়ে আবার চেষ্টা। ডিফল্ট ৩ বার রিট্রাই, সব ব্যর্থ হলে silent fail।
+            </p>
+          </div>
+
+          <div class="feature-card gradient-card rounded-2xl p-5 sm:p-6 md:p-7 border border-white/5 section-hidden">
+            <div class="feature-icon w-11 h-11 sm:w-12 sm:h-12 rounded-xl bg-brand-cyan/10 flex items-center justify-center text-brand-cyan text-xl sm:text-2xl mb-4 sm:mb-5">
+              <i class="bi bi-circle-half"></i>
+            </div>
+            <h3 class="text-white font-bold text-base sm:text-lg mb-2">ডার্ক/লাইট মোড ডিটেকশন</h3>
+            <p class="text-brand-text text-xs sm:text-sm leading-relaxed">
+              OS preference, class, data-attribute চেক। <code class="text-brand-cyan text-[11px] sm:text-xs">MutationObserver</code> দিয়ে রিয়েল-টাইম থিম সুইচ।
+            </p>
+          </div>
+
+        </div>
+      </div>
+    </section>
+
+    <!-- ═══════════════════════════════════════════
+         HOW IT WORKS
+         ═══════════════════════════════════════════ -->
+    <section id="how-it-works" class="relative py-16 sm:py-20 md:py-28 px-4 border-t border-white/5" aria-labelledby="hiw-title">
+      <div class="relative max-w-4xl mx-auto">
+
+        <div class="text-center mb-10 sm:mb-14 md:mb-20 section-hidden">
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-brand-cyan/10 text-brand-cyan text-[11px] sm:text-xs font-semibold mb-3 sm:mb-4">
+            <i class="bi bi-gear-wide-connected"></i> কিভাবে কাজ করে
+          </div>
+          <h2 id="hiw-title" class="text-2xl sm:text-3xl md:text-4xl lg:text-5xl font-black text-white mb-3 sm:mb-4">
+            মাত্র <span class="gradient-text">৩ ধাপে</span> শুরু
+          </h2>
+          <p class="text-brand-text max-w-xl mx-auto text-sm sm:text-base">
+            কোনো বিল্ড টুল লাগবে না, কোনো ফ্রেমওয়ার্ক লাগবে না। শুধু ২ লাইন কোড বসান।
+          </p>
+        </div>
+
+        <div class="space-y-6 sm:space-y-8 md:space-y-10">
+
+          <!-- Step 1 -->
+          <div class="step-line flex gap-4 sm:gap-5 md:gap-7 section-hidden">
+            <div class="flex-shrink-0 w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-gradient-to-br from-brand-indigo to-brand-violet flex items-center justify-center text-white font-black text-base sm:text-lg">1</div>
+            <div class="flex-1 glass rounded-2xl p-5 sm:p-6 md:p-8 min-w-0">
+              <h3 class="text-white font-bold text-base sm:text-lg md:text-xl mb-2">
+                <i class="bi bi-cloud-upload text-brand-cyan mr-2"></i>ফাইল আপলোড করুন
+              </h3>
+              <p class="text-brand-text text-xs sm:text-sm md:text-base leading-relaxed mb-3 sm:mb-4">
+                <code class="text-brand-cyan text-[11px] sm:text-xs">ads-widget.v4.0.js</code> ফাইলটি এবং <code class="text-brand-cyan text-[11px] sm:text-xs">ads/</code> ফোল্ডারটি আপনার Cloudflare Pages / GitHub Pages / যেকোনো স্ট্যাটিক হোস্টে আপলোড করুন। কোনো বিল্ড প্রসেস লাগবে না।
+              </p>
+              <div class="code-block">
+                <div class="code-header">
+                  <span class="text-[11px] sm:text-xs text-brand-text font-mono">ফাইল স্ট্রাকচার</span>
+                </div>
+                <pre class="text-gray-300 font-mono text-[11px] sm:text-xs"><code>your-site.com/
+├── ads-widget.v4.0.js
+└── ads/
+    ├── 1.html
+    ├── 2.html
+    └── ... 11.html</code></pre>
+              </div>
+            </div>
+          </div>
+
+          <!-- Step 2 -->
+          <div class="step-line flex gap-4 sm:gap-5 md:gap-7 section-hidden">
+            <div class="flex-shrink-0 w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-gradient-to-br from-brand-indigo to-brand-violet flex items-center justify-center text-white font-black text-base sm:text-lg">2</div>
+            <div class="flex-1 glass rounded-2xl p-5 sm:p-6 md:p-8 min-w-0">
+              <h3 class="text-white font-bold text-base sm:text-lg md:text-xl mb-2">
+                <i class="bi bi-code-square text-brand-cyan mr-2"></i>কোড বসান
+              </h3>
+              <p class="text-brand-text text-xs sm:text-sm md:text-base leading-relaxed mb-3 sm:mb-4">
+                আপনার ওয়েবসাইটের <code class="text-brand-cyan text-[11px] sm:text-xs">&lt;head&gt;</code> বা <code class="text-brand-cyan text-[11px] sm:text-xs">&lt;body&gt;</code> এ নিচের কোডটি পেস্ট করুন। ব্যস!
+              </p>
+              <div class="code-block">
+                <div class="code-header">
+                  <span class="text-[11px] sm:text-xs text-brand-text font-mono">আপনার ওয়েবসাইটে</span>
+                  <button onclick="copyCode('step2Code')" class="text-[11px] sm:text-xs text-brand-text hover:text-brand-cyan transition-colors flex items-center gap-1 focus:outline-none focus-visible:text-brand-cyan" aria-label="কোড কপি করুন">
+                    <i class="bi bi-clipboard"></i> কপি
+                  </button>
+                </div>
+                <pre class="text-gray-300 font-mono text-[11px] sm:text-xs"><code id="step2Code"><span class="text-pink-400">&lt;script&gt;</span>
+  window.adsClickUrl = <span class="text-green-400">"https://your-link.com"</span>;
+  window.adsRefreshInterval = <span class="text-orange-400">8</span>;
+  window.adsTheme = <span class="text-green-400">"auto"</span>;
+<span class="text-pink-400">&lt;/script&gt;</span>
+<span class="text-pink-400">&lt;script src=</span><span class="text-green-400">"https://adscdn.pages.dev/ads-widget.v4.0.js"</span> <span class="text-orange-400">defer</span><span class="text-pink-400">&gt;&lt;/script&gt;</span></code></pre>
+              </div>
+            </div>
+          </div>
+
+          <!-- Step 3 -->
+          <div class="flex gap-4 sm:gap-5 md:gap-7 section-hidden">
+            <div class="flex-shrink-0 w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-gradient-to-br from-brand-indigo to-brand-violet flex items-center justify-center text-white font-black text-base sm:text-lg">3</div>
+            <div class="flex-1 glass rounded-2xl p-5 sm:p-6 md:p-8 min-w-0">
+              <h3 class="text-white font-bold text-base sm:text-lg md:text-xl mb-2">
+                <i class="bi bi-rocket-takeoff text-brand-cyan mr-2"></i>হয়ে গেছে!
+              </h3>
+              <p class="text-brand-text text-xs sm:text-sm md:text-base leading-relaxed">
+                অ্যাড ব্যানার অটো-রেন্ডার হবে, প্রতি ৮ সেকেন্ডে পরিবর্তন হবে, ডুপ্লিকেট আসবে না, থিম অটো ডিটেক্ট হবে। কোনো অতিরিক্ত সেটআপ লাগবে না। ব্যবহারকারী ক্লিক করলে আপনার লিংকে রিডাইরেক্ট হবে।
+              </p>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </section>
+
+    <!-- ═══════════════════════════════════════════
+         CODE EXAMPLES
+         ═══════════════════════════════════════════ -->
+    <section id="code" class="relative py-16 sm:py-20 md:py-28 px-4 border-t border-white/5" aria-labelledby="code-title">
+      <div class="absolute inset-0 grid-bg opacity-30" aria-hidden="true"></div>
+      <div class="relative max-w-5xl mx-auto">
+
+        <div class="text-center mb-10 sm:mb-14 md:mb-20 section-hidden">
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-brand-cyan/10 text-brand-cyan text-[11px] sm:text-xs font-semibold mb-3 sm:mb-4">
+            <i class="bi bi-braces"></i> কোড উদাহরণ
+          </div>
+          <h2 id="code-title" class="text-2xl sm:text-3xl md:text-4xl lg:text-5xl font-black text-white mb-3 sm:mb-4">
+            কপি-পেস্ট <span class="gradient-text">রেডি কোড</span>
+          </h2>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
+
+          <!-- Basic -->
+          <div class="section-hidden">
+            <h3 class="text-white font-bold text-sm sm:text-base mb-2 sm:mb-3 flex items-center gap-2">
+              <i class="bi bi-simple text-brand-cyan"></i> বেসিক ব্যবহার
+            </h3>
+            <div class="code-block">
+              <div class="code-header">
+                <div class="flex items-center gap-1.5 sm:gap-2">
+                  <span class="dot-red"></span>
+                  <span class="dot-yellow"></span>
+                  <span class="dot-green"></span>
+                </div>
+                <button onclick="copyCode('basicCode')" class="text-[11px] sm:text-xs text-brand-text hover:text-brand-cyan transition-colors flex items-center gap-1 focus:outline-none focus-visible:text-brand-cyan" aria-label="কোড কপি করুন">
+                  <i class="bi bi-clipboard"></i> কপি
+                </button>
+              </div>
+              <pre class="text-gray-300 font-mono text-[11px] sm:text-xs"><code id="basicCode"><span class="text-pink-400">&lt;script&gt;</span>
+  window.adsClickUrl = <span class="text-green-400">"https://your-link.com"</span>;
+<span class="text-pink-400">&lt;/script&gt;</span>
+<span class="text-pink-400">&lt;script src=</span><span class="text-green-400">"https://adscdn.pages.dev/ads-widget.v4.0.js"</span>
+  <span class="text-orange-400">defer</span><span class="text-pink-400">&gt;&lt;/script&gt;</span></code></pre>
+            </div>
+          </div>
+
+          <!-- Full Config -->
+          <div class="section-hidden">
+            <h3 class="text-white font-bold text-sm sm:text-base mb-2 sm:mb-3 flex items-center gap-2">
+              <i class="bi bi-sliders text-brand-cyan"></i> ফুল কনফিগারেশন
+            </h3>
+            <div class="code-block">
+              <div class="code-header">
+                <div class="flex items-center gap-1.5 sm:gap-2">
+                  <span class="dot-red"></span>
+                  <span class="dot-yellow"></span>
+                  <span class="dot-green"></span>
+                </div>
+                <button onclick="copyCode('fullCode')" class="text-[11px] sm:text-xs text-brand-text hover:text-brand-cyan transition-colors flex items-center gap-1 focus:outline-none focus-visible:text-brand-cyan" aria-label="কোড কপি করুন">
+                  <i class="bi bi-clipboard"></i> কপি
+                </button>
+              </div>
+              <pre class="text-gray-300 font-mono text-[11px] sm:text-xs"><code id="fullCode"><span class="text-pink-400">&lt;script&gt;</span>
+  window.adsClickUrl       = <span class="text-green-400">"https://your-link.com"</span>;
+  window.adsTrackClickUrl  = <span class="text-green-400">"https://your-server/track"</span>;
+  window.adsTrackImpressionUrl =
+    <span class="text-green-400">"https://your-server/impression"</span>;
+  window.adsRefreshInterval = <span class="text-orange-400">8</span>;
+  window.adsRetryCount     = <span class="text-orange-400">3</span>;
+  window.adsTheme          = <span class="text-green-400">"auto"</span>;
+<span class="text-pink-400">&lt;/script&gt;</span>
+<span class="text-pink-400">&lt;script src=</span><span class="text-green-400">"https://adscdn.pages.dev/ads-widget.v4.0.js"</span>
+  <span class="text-orange-400">defer</span><span class="text-pink-400">&gt;&lt;/script&gt;</span></code></pre>
+            </div>
+          </div>
+
+          <!-- Blogger -->
+          <div class="section-hidden">
+            <h3 class="text-white font-bold text-sm sm:text-base mb-2 sm:mb-3 flex items-center gap-2">
+              <i class="bi bi-blogger text-orange-400"></i> Blogger Widget
+            </h3>
+            <div class="code-block">
+              <div class="code-header">
+                <div class="flex items-center gap-1.5 sm:gap-2">
+                  <span class="dot-red"></span>
+                  <span class="dot-yellow"></span>
+                  <span class="dot-green"></span>
+                </div>
+                <button onclick="copyCode('bloggerCode')" class="text-[11px] sm:text-xs text-brand-text hover:text-brand-cyan transition-colors flex items-center gap-1 focus:outline-none focus-visible:text-brand-cyan" aria-label="কোড কপি করুন">
+                  <i class="bi bi-clipboard"></i> কপি
+                </button>
+              </div>
+              <pre class="text-gray-300 font-mono text-[11px] sm:text-xs"><code id="bloggerCode"><span class="text-gray-500">&lt;!-- Blogger: Layout → Add a Gadget
+     → HTML/JavaScript → Paste --&gt;</span>
+
+<span class="text-pink-400">&lt;script&gt;</span>
+  window.adsClickUrl = <span class="text-green-400">"https://your-link.com"</span>;
+  window.adsRefreshInterval = <span class="text-orange-400">8</span>;
+<span class="text-pink-400">&lt;/script&gt;</span>
+<span class="text-pink-400">&lt;script src=</span><span class="text-green-400">"https://adscdn.pages.dev/ads-widget.v4.0.js"</span>
+  <span class="text-orange-400">defer</span><span class="text-pink-400">&gt;&lt;/script&gt;</span></code></pre>
+            </div>
+          </div>
+
+          <!-- WordPress -->
+          <div class="section-hidden">
+            <h3 class="text-white font-bold text-sm sm:text-base mb-2 sm:mb-3 flex items-center gap-2">
+              <i class="bi bi-wordpress text-blue-400"></i> WordPress / Custom HTML
+            </h3>
+            <div class="code-block">
+              <div class="code-header">
+                <div class="flex items-center gap-1.5 sm:gap-2">
+                  <span class="dot-red"></span>
+                  <span class="dot-yellow"></span>
+                  <span class="dot-green"></span>
+                </div>
+                <button onclick="copyCode('wpCode')" class="text-[11px] sm:text-xs text-brand-text hover:text-brand-cyan transition-colors flex items-center gap-1 focus:outline-none focus-visible:text-brand-cyan" aria-label="কোড কপি করুন">
+                  <i class="bi bi-clipboard"></i> কপি
+                </button>
+              </div>
+              <pre class="text-gray-300 font-mono text-[11px] sm:text-xs"><code id="wpCode"><span class="text-gray-500">&lt;!-- WordPress: Appearance → Widgets
+     → Custom HTML → Paste --&gt;</span>
+
+<span class="text-pink-400">&lt;script&gt;</span>
+  window.adsClickUrl = <span class="text-green-400">"https://your-link.com"</span>;
+  window.adsRefreshInterval = <span class="text-orange-400">8</span>;
+  window.adsTheme = <span class="text-green-400">"auto"</span>;
+<span class="text-pink-400">&lt;/script&gt;</span>
+<span class="text-pink-400">&lt;script src=</span><span class="text-green-400">"https://adscdn.pages.dev/ads-widget.v4.0.js"</span>
+  <span class="text-orange-400">defer</span><span class="text-pink-400">&gt;&lt;/script&gt;</span></code></pre>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </section>
+
+    <!-- ═══════════════════════════════════════════
+         CONFIG TABLE
+         ═══════════════════════════════════════════ -->
+    <section id="config" class="relative py-16 sm:py-20 md:py-28 px-4 border-t border-white/5" aria-labelledby="config-title">
+      <div class="relative max-w-4xl mx-auto">
+
+        <div class="text-center mb-10 sm:mb-14 section-hidden">
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-brand-cyan/10 text-brand-cyan text-[11px] sm:text-xs font-semibold mb-3 sm:mb-4">
+            <i class="bi bi-sliders2"></i> কনফিগারেশন
+          </div>
+          <h2 id="config-title" class="text-2xl sm:text-3xl md:text-4xl font-black text-white mb-3 sm:mb-4">
+            সব <span class="gradient-text">অপশন</span>
+          </h2>
+        </div>
+
+        <div class="glass rounded-2xl overflow-hidden section-hidden">
+          <div class="overflow-x-auto -webkit-overflow-scrolling-touch">
+            <table class="w-full text-sm" role="table">
+              <thead>
+                <tr class="border-b border-white/5">
+                  <th class="text-left px-4 sm:px-5 py-3 sm:py-4 text-brand-cyan font-semibold text-[11px] sm:text-xs uppercase tracking-wider whitespace-nowrap">অপশন</th>
+                  <th class="text-left px-3 sm:px-5 py-3 sm:py-4 text-brand-cyan font-semibold text-[11px] sm:text-xs uppercase tracking-wider whitespace-nowrap">ডিফল্ট</th>
+                  <th class="text-left px-3 sm:px-5 py-3 sm:py-4 text-brand-cyan font-semibold text-[11px] sm:text-xs uppercase tracking-wider hidden sm:table-cell">বিবরণ</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-white/5">
+                <tr class="comparison-row">
+                  <td class="px-4 sm:px-5 py-2.5 sm:py-3.5"><code class="text-green-400 text-[11px] sm:text-xs font-mono break-all">adsClickUrl</code></td>
+                  <td class="px-3 sm:px-5 py-2.5 sm:py-3.5 text-gray-400 font-mono text-[11px] sm:text-xs whitespace-nowrap">"/"</td>
+                  <td class="px-3 sm:px-5 py-2.5 sm:py-3.5 text-brand-text text-[11px] sm:text-xs hidden sm:table-cell">ক্লিকে রিডাইরেক্ট URL</td>
+                </tr>
+                <tr class="comparison-row">
+                  <td class="px-4 sm:px-5 py-2.5 sm:py-3.5"><code class="text-green-400 text-[11px] sm:text-xs font-mono break-all">adsBasePath</code></td>
+                  <td class="px-3 sm:px-5 py-2.5 sm:py-3.5 text-gray-400 font-mono text-[11px] sm:text-xs whitespace-nowrap">অটো</td>
+                  <td class="px-3 sm:px-5 py-2.5 sm:py-3.5 text-brand-text text-[11px] sm:text-xs hidden sm:table-cell">HTML ফাইলের বেস URL (স্বয়ংক্রিয়)</td>
+                </tr>
+                <tr class="comparison-row">
+                  <td class="px-4 sm:px-5 py-2.5 sm:py-3.5"><code class="text-green-400 text-[11px] sm:text-xs font-mono break-all">adsCount</code></td>
+                  <td class="px-3 sm:px-5 py-2.5 sm:py-3.5 text-gray-400 font-mono text-[11px] sm:text-xs whitespace-nowrap">11</td>
+                  <td class="px-3 sm:px-5 py-2.5 sm:py-3.5 text-brand-text text-[11px] sm:text-xs hidden sm:table-cell">মোট HTML অ্যাড ফাইল সংখ্যা</td>
+                </tr>
+                <tr class="comparison-row bg-brand-cyan/[0.03]">
+                  <td class="px-4 sm:px-5 py-2.5 sm:py-3.5"><code class="text-green-400 text-[11px] sm:text-xs font-mono break-all">adsTrackClickUrl</code></td>
+                  <td class="px-3 sm:px-5 py-2.5 sm:py-3.5 text-gray-400 font-mono text-[11px] sm:text-xs whitespace-nowrap">""</td>
+                  <td class="px-3 sm:px-5 py-2.5 sm:py-3.5 text-brand-text text-[11px] sm:text-xs hidden sm:table-cell"><i class="bi bi-star-fill text-yellow-500 text-[9px] sm:text-[10px] mr-1"></i> ক্লিক ট্র্যাকিং এন্ডপয়েন্ট</td>
+                </tr>
+                <tr class="comparison-row bg-brand-cyan/[0.03]">
+                  <td class="px-4 sm:px-5 py-2.5 sm:py-3.5"><code class="text-green-400 text-[11px] sm:text-xs font-mono break-all">adsTrackImpressionUrl</code></td>
+                  <td class="px-3 sm:px-5 py-2.5 sm:py-3.5 text-gray-400 font-mono text-[11px] sm:text-xs whitespace-nowrap">""</td>
+                  <td class="px-3 sm:px-5 py-2.5 sm:py-3.5 text-brand-text text-[11px] sm:text-xs hidden sm:table-cell"><i class="bi bi-star-fill text-yellow-500 text-[9px] sm:text-[10px] mr-1"></i> ইম্প্রেশন ট্র্যাকিং (1x1 pixel)</td>
+                </tr>
+                <tr class="comparison-row bg-brand-cyan/[0.03]">
+                  <td class="px-4 sm:px-5 py-2.5 sm:py-3.5"><code class="text-green-400 text-[11px] sm:text-xs font-mono break-all">adsRefreshInterval</code></td>
+                  <td class="px-3 sm:px-5 py-2.5 sm:py-3.5 text-gray-400 font-mono text-[11px] sm:text-xs whitespace-nowrap">0</td>
+                  <td class="px-3 sm:px-5 py-2.5 sm:py-3.5 text-brand-text text-[11px] sm:text-xs hidden sm:table-cell"><i class="bi bi-star-fill text-yellow-500 text-[9px] sm:text-[10px] mr-1"></i> রোটেশন ইন্টারভাল (সেকেন্ড), 0 = বন্ধ</td>
+                </tr>
+                <tr class="comparison-row bg-brand-cyan/[0.03]">
+                  <td class="px-4 sm:px-5 py-2.5 sm:py-3.5"><code class="text-green-400 text-[11px] sm:text-xs font-mono break-all">adsRetryCount</code></td>
+                  <td class="px-3 sm:px-5 py-2.5 sm:py-3.5 text-gray-400 font-mono text-[11px] sm:text-xs whitespace-nowrap">3</td>
+                  <td class="px-3 sm:px-5 py-2.5 sm:py-3.5 text-brand-text text-[11px] sm:text-xs hidden sm:table-cell"><i class="bi bi-star-fill text-yellow-500 text-[9px] sm:text-[10px] mr-1"></i> সর্বোচ্চ রিট্রাই সংখ্যা</td>
+                </tr>
+                <tr class="comparison-row bg-brand-cyan/[0.03]">
+                  <td class="px-4 sm:px-5 py-2.5 sm:py-3.5"><code class="text-green-400 text-[11px] sm:text-xs font-mono break-all">adsTheme</code></td>
+                  <td class="px-3 sm:px-5 py-2.5 sm:py-3.5 text-gray-400 font-mono text-[11px] sm:text-xs whitespace-nowrap">"auto"</td>
+                  <td class="px-3 sm:px-5 py-2.5 sm:py-3.5 text-brand-text text-[11px] sm:text-xs hidden sm:table-cell"><i class="bi bi-star-fill text-yellow-500 text-[9px] sm:text-[10px] mr-1"></i> "dark" | "light" | "auto"</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <p class="text-center text-[11px] sm:text-xs text-brand-text mt-3 sm:mt-4">
+          <i class="bi bi-star-fill text-yellow-500"></i> = v4.0 নতুন অপশন
+        </p>
+      </div>
+    </section>
+
+    <!-- ═══════════════════════════════════════════
+         COMPARISON
+         ═══════════════════════════════════════════ -->
+    <section id="comparison" class="relative py-16 sm:py-20 md:py-28 px-4 border-t border-white/5" aria-labelledby="cmp-title">
+      <div class="absolute inset-0 grid-bg opacity-30" aria-hidden="true"></div>
+      <div class="relative max-w-3xl sm:max-w-4xl mx-auto">
+
+        <div class="text-center mb-10 sm:mb-14 section-hidden">
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-brand-cyan/10 text-brand-cyan text-[11px] sm:text-xs font-semibold mb-3 sm:mb-4">
+            <i class="bi bi-arrow-left-right"></i> তুলনা
+          </div>
+          <h2 id="cmp-title" class="text-2xl sm:text-3xl md:text-4xl font-black text-white mb-3 sm:mb-4">
+            v3.0 vs <span class="gradient-text">v4.0</span>
+          </h2>
+        </div>
+
+        <div class="glass rounded-2xl overflow-hidden section-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full text-sm" role="table">
+              <thead>
+                <tr class="border-b border-white/5">
+                  <th class="text-left px-4 sm:px-5 py-3 sm:py-4 text-brand-text font-semibold text-[11px] sm:text-xs uppercase tracking-wider">বিষয়</th>
+                  <th class="text-center px-4 sm:px-5 py-3 sm:py-4 text-gray-400 font-semibold text-[11px] sm:text-xs uppercase tracking-wider w-16 sm:w-20">v3.0</th>
+                  <th class="text-center px-4 sm:px-5 py-3 sm:py-4 text-brand-cyan font-semibold text-[11px] sm:text-xs uppercase tracking-wider w-16 sm:w-20">v4.0</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-white/5">
+                <tr class="comparison-row"><td class="px-4 sm:px-5 py-2.5 sm:py-3.5 text-white text-[11px] sm:text-xs font-medium">ক্লিক/ইম্প্রেশন ট্র্যাকিং</td><td class="px-4 sm:px-5 py-2.5 sm:py-3.5 text-center"><i class="bi bi-x-circle text-red-400 text-sm"></i></td><td class="px-4 sm:px-5 py-2.5 sm:py-3.5 text-center"><i class="bi bi-check-circle-fill text-green-400 text-sm"></i></td></tr>
+                <tr class="comparison-row"><td class="px-4 sm:px-5 py-2.5 sm:py-3.5 text-white text-[11px] sm:text-xs font-medium">ইম্প্রেশন পিক্সেল (1x1)</td><td class="px-4 sm:px-5 py-2.5 sm:py-3.5 text-center"><i class="bi bi-x-circle text-red-400 text-sm"></i></td><td class="px-4 sm:px-5 py-2.5 sm:py-3.5 text-center"><i class="bi bi-check-circle-fill text-green-400 text-sm"></i></td></tr>
+                <tr class="comparison-row"><td class="px-4 sm:px-5 py-2.5 sm:py-3.5 text-white text-[11px] sm:text-xs font-medium">অ্যাড রোটেশন / ক্যারোসেল</td><td class="px-4 sm:px-5 py-2.5 sm:py-3.5 text-center"><i class="bi bi-x-circle text-red-400 text-sm"></i></td><td class="px-4 sm:px-5 py-2.5 sm:py-3.5 text-center"><i class="bi bi-check-circle-fill text-green-400 text-sm"></i></td></tr>
+                <tr class="comparison-row"><td class="px-4 sm:px-5 py-2.5 sm:py-3.5 text-white text-[11px] sm:text-xs font-medium">সেশন ডুপ্লিকেট এড়ানো</td><td class="px-4 sm:px-5 py-2.5 sm:py-3.5 text-center"><i class="bi bi-x-circle text-red-400 text-sm"></i></td><td class="px-4 sm:px-5 py-2.5 sm:py-3.5 text-center"><i class="bi bi-check-circle-fill text-green-400 text-sm"></i></td></tr>
+                <tr class="comparison-row"><td class="px-4 sm:px-5 py-2.5 sm:py-3.5 text-white text-[11px] sm:text-xs font-medium">রিট্রাই লজিক</td><td class="px-4 sm:px-5 py-2.5 sm:py-3.5 text-center"><i class="bi bi-x-circle text-red-400 text-sm"></i></td><td class="px-4 sm:px-5 py-2.5 sm:py-3.5 text-center"><i class="bi bi-check-circle-fill text-green-400 text-sm"></i></td></tr>
+                <tr class="comparison-row"><td class="px-4 sm:px-5 py-2.5 sm:py-3.5 text-white text-[11px] sm:text-xs font-medium">ডার্ক/লাইট মোড</td><td class="px-4 sm:px-5 py-2.5 sm:py-3.5 text-center"><i class="bi bi-x-circle text-red-400 text-sm"></i></td><td class="px-4 sm:px-5 py-2.5 sm:py-3.5 text-center"><i class="bi bi-check-circle-fill text-green-400 text-sm"></i></td></tr>
+                <tr class="comparison-row border-t border-white/5"><td class="px-4 sm:px-5 py-2.5 sm:py-3.5 text-white text-[11px] sm:text-xs font-medium">Shadow DOM + fetch</td><td class="px-4 sm:px-5 py-2.5 sm:py-3.5 text-center"><i class="bi bi-check-circle-fill text-green-400 text-sm"></i></td><td class="px-4 sm:px-5 py-2.5 sm:py-3.5 text-center"><i class="bi bi-check-circle-fill text-green-400 text-sm"></i></td></tr>
+                <tr class="comparison-row"><td class="px-4 sm:px-5 py-2.5 sm:py-3.5 text-white text-[11px] sm:text-xs font-medium">রেসপন্সিভ (5 breakpoint)</td><td class="px-4 sm:px-5 py-2.5 sm:py-3.5 text-center"><i class="bi bi-check-circle-fill text-green-400 text-sm"></i></td><td class="px-4 sm:px-5 py-2.5 sm:py-3.5 text-center"><i class="bi bi-check-circle-fill text-green-400 text-sm"></i></td></tr>
+                <tr class="comparison-row"><td class="px-4 sm:px-5 py-2.5 sm:py-3.5 text-white text-[11px] sm:text-xs font-medium">অ্যাক্সেসিবিলিটি</td><td class="px-4 sm:px-5 py-2.5 sm:py-3.5 text-center"><i class="bi bi-check-circle-fill text-green-400 text-sm"></i></td><td class="px-4 sm:px-5 py-2.5 sm:py-3.5 text-center"><i class="bi bi-check-circle-fill text-green-400 text-sm"></i></td></tr>
+                <tr class="comparison-row"><td class="px-4 sm:px-5 py-2.5 sm:py-3.5 text-white text-[11px] sm:text-xs font-medium">Silent error handling</td><td class="px-4 sm:px-5 py-2.5 sm:py-3.5 text-center"><i class="bi bi-check-circle-fill text-green-400 text-sm"></i></td><td class="px-4 sm:px-5 py-2.5 sm:py-3.5 text-center"><i class="bi bi-check-circle-fill text-green-400 text-sm"></i></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ═══════════════════════════════════════════
+         RESPONSIVE BREAKPOINTS
+         ═══════════════════════════════════════════ -->
+    <section id="responsive" class="relative py-16 sm:py-20 md:py-28 px-4 border-t border-white/5" aria-labelledby="resp-title">
+      <div class="relative max-w-5xl mx-auto">
+
+        <div class="text-center mb-10 sm:mb-14 section-hidden">
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-brand-cyan/10 text-brand-cyan text-[11px] sm:text-xs font-semibold mb-3 sm:mb-4">
+            <i class="bi bi-phone"></i> রেসপন্সিভ
+          </div>
+          <h2 id="resp-title" class="text-2xl sm:text-3xl md:text-4xl font-black text-white mb-3 sm:mb-4">
+            সব ডিভাইসে <span class="gradient-text">পারফেক্ট</span>
+          </h2>
+          <p class="text-brand-text max-w-xl mx-auto text-xs sm:text-sm">
+            CSS <code class="text-brand-cyan text-[11px] sm:text-xs">clamp()</code> দিয়ে fluid sizing + ৫টি media query breakpoint। কোনো জাম্প নেই, সব স্মুথ।
+          </p>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4 md:gap-5 section-hidden">
+          <div class="glass rounded-xl sm:rounded-2xl p-4 sm:p-6 text-center border border-white/5 hover:border-brand-cyan/20 transition-colors">
+            <i class="bi bi-phone text-2xl sm:text-3xl text-brand-cyan mb-2 sm:mb-3 block"></i>
+            <h4 class="text-white font-bold text-xs sm:text-sm mb-0.5 sm:mb-1">ছোট ফোন</h4>
+            <p class="text-brand-text text-[10px] sm:text-xs">&lt; 360px</p>
+            <p class="text-gray-500 text-[10px] sm:text-xs mt-1.5 sm:mt-2 hidden sm:block">ছোট আইকন, কম padding, compact layout</p>
+          </div>
+          <div class="glass rounded-xl sm:rounded-2xl p-4 sm:p-6 text-center border border-white/5 hover:border-brand-cyan/20 transition-colors">
+            <i class="bi bi-phone-landscape text-2xl sm:text-3xl text-brand-cyan mb-2 sm:mb-3 block"></i>
+            <h4 class="text-white font-bold text-xs sm:text-sm mb-0.5 sm:mb-1">ফোন</h4>
+            <p class="text-brand-text text-[10px] sm:text-xs">360 - 480px</p>
+            <p class="text-gray-500 text-[10px] sm:text-xs mt-1.5 sm:mt-2 hidden sm:block">মিডিয়াম সাইজ, ব্যালেন্সড লেআউট</p>
+          </div>
+          <div class="glass rounded-xl sm:rounded-2xl p-4 sm:p-6 text-center border border-white/5 hover:border-brand-cyan/20 transition-colors">
+            <i class="bi bi-tablet text-2xl sm:text-3xl text-brand-cyan mb-2 sm:mb-3 block"></i>
+            <h4 class="text-white font-bold text-xs sm:text-sm mb-0.5 sm:mb-1">ট্যাবলেট</h4>
+            <p class="text-brand-text text-[10px] sm:text-xs">481 - 768px</p>
+            <p class="text-gray-500 text-[10px] sm:text-xs mt-1.5 sm:mt-2 hidden sm:block">বড় padding, বড় ফ্লোটিং লোগো</p>
+          </div>
+          <div class="glass rounded-xl sm:rounded-2xl p-4 sm:p-6 text-center border border-white/5 hover:border-brand-cyan/20 transition-colors">
+            <i class="bi bi-laptop text-2xl sm:text-3xl text-brand-cyan mb-2 sm:mb-3 block"></i>
+            <h4 class="text-white font-bold text-xs sm:text-sm mb-0.5 sm:mb-1">ডেস্কটপ</h4>
+            <p class="text-brand-text text-[10px] sm:text-xs">769 - 1199px</p>
+            <p class="text-gray-500 text-[10px] sm:text-xs mt-1.5 sm:mt-2 hidden sm:block">ফুল লেআউট, সব এলিমেন্ট দৃশ্যমান</p>
+          </div>
+          <div class="glass rounded-xl sm:rounded-2xl p-4 sm:p-6 text-center border border-white/5 hover:border-brand-cyan/20 transition-colors">
+            <i class="bi bi-display text-2xl sm:text-3xl text-brand-cyan mb-2 sm:mb-3 block"></i>
+            <h4 class="text-white font-bold text-xs sm:text-sm mb-0.5 sm:mb-1">বড় ডেস্কটপ</h4>
+            <p class="text-brand-text text-[10px] sm:text-xs">1200px+</p>
+            <p class="text-gray-500 text-[10px] sm:text-xs mt-1.5 sm:mt-2 hidden sm:block">max-width: 780px, centered</p>
+          </div>
+          <div class="glass rounded-xl sm:rounded-2xl p-4 sm:p-6 text-center border border-white/5 hover:border-brand-cyan/20 transition-colors">
+            <i class="bi bi-circle-half text-2xl sm:text-3xl text-brand-cyan mb-2 sm:mb-3 block"></i>
+            <h4 class="text-white font-bold text-xs sm:text-sm mb-0.5 sm:mb-1">ডার্ক/লাইট</h4>
+            <p class="text-brand-text text-[10px] sm:text-xs">অটো ডিটেক্ট</p>
+            <p class="text-gray-500 text-[10px] sm:text-xs mt-1.5 sm:mt-2 hidden sm:block">থিম অনুযায়ী CSS অটো সুইচ</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ═══════════════════════════════════════════
+         TRACKING FLOW
+         ═══════════════════════════════════════════ -->
+    <section id="tracking" class="relative py-16 sm:py-20 md:py-28 px-4 border-t border-white/5" aria-labelledby="track-title">
+      <div class="absolute inset-0 grid-bg opacity-30" aria-hidden="true"></div>
+      <div class="relative max-w-4xl mx-auto">
+
+        <div class="text-center mb-10 sm:mb-14 section-hidden">
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-brand-cyan/10 text-brand-cyan text-[11px] sm:text-xs font-semibold mb-3 sm:mb-4">
+            <i class="bi bi-diagram-3"></i> ট্র্যাকিং ফ্লো
+          </div>
+          <h2 id="track-title" class="text-2xl sm:text-3xl md:text-4xl font-black text-white mb-3 sm:mb-4">
+            কিভাবে <span class="gradient-text">ট্র্যাকিং</span> কাজ করে
+          </h2>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6 section-hidden">
+
+          <!-- Impression -->
+          <div class="glass rounded-2xl p-5 sm:p-6 md:p-8 border border-white/5">
+            <div class="flex items-center gap-3 mb-4 sm:mb-5">
+              <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-lg bg-blue-500/20 flex items-center justify-center flex-shrink-0">
+                <i class="bi bi-eye text-blue-400 text-lg sm:text-xl"></i>
+              </div>
+              <h3 class="text-white font-bold text-sm sm:text-base">ইম্প্রেশন ট্র্যাকিং</h3>
+            </div>
+            <div class="space-y-2.5 sm:space-y-3">
+              <div class="flex items-start gap-2.5 sm:gap-3">
+                <div class="w-5 h-5 sm:w-6 sm:h-6 rounded-full bg-blue-500/20 flex items-center justify-center flex-shrink-0 mt-0.5"><span class="text-blue-400 text-[10px] sm:text-xs font-bold">1</span></div>
+                <p class="text-brand-text text-xs sm:text-sm">অ্যাড HTML fetch সফল হলে <code class="text-brand-cyan text-[11px] sm:text-xs">trackImpression</code> কল হয়</p>
+              </div>
+              <div class="flex items-start gap-2.5 sm:gap-3">
+                <div class="w-5 h-5 sm:w-6 sm:h-6 rounded-full bg-blue-500/20 flex items-center justify-center flex-shrink-0 mt-0.5"><span class="text-blue-400 text-[10px] sm:text-xs font-bold">2</span></div>
+                <p class="text-brand-text text-xs sm:text-sm"><code class="text-brand-cyan text-[11px] sm:text-xs">sendBeacon()</code> দিয়ে URL এ GET রিকোয়েস্ট যায়</p>
+              </div>
+              <div class="flex items-start gap-2.5 sm:gap-3">
+                <div class="w-5 h-5 sm:w-6 sm:h-6 rounded-full bg-blue-500/20 flex items-center justify-center flex-shrink-0 mt-0.5"><span class="text-blue-400 text-[10px] sm:text-xs font-bold">3</span></div>
+                <p class="text-brand-text text-xs sm:text-sm">শাডো ডমে 1x1 <code class="text-brand-cyan text-[11px] sm:text-xs">&lt;img&gt;</code> পিক্সেল ও রেন্ডার হয়</p>
+              </div>
+            </div>
+            <div class="mt-4 sm:mt-5 code-block">
+              <pre class="text-gray-400 font-mono text-[10px] sm:text-[11px] leading-relaxed"><code>?event=impression
+ &ad=5
+ &page=https://example.com
+ &ts=1721354321
+ &theme=dark
+ &r=x8k2m</code></pre>
+            </div>
+          </div>
+
+          <!-- Click -->
+          <div class="glass rounded-2xl p-5 sm:p-6 md:p-8 border border-white/5">
+            <div class="flex items-center gap-3 mb-4 sm:mb-5">
+              <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-lg bg-green-500/20 flex items-center justify-center flex-shrink-0">
+                <i class="bi bi-cursor text-green-400 text-lg sm:text-xl"></i>
+              </div>
+              <h3 class="text-white font-bold text-sm sm:text-base">ক্লিক ট্র্যাকিং</h3>
+            </div>
+            <div class="space-y-2.5 sm:space-y-3">
+              <div class="flex items-start gap-2.5 sm:gap-3">
+                <div class="w-5 h-5 sm:w-6 sm:h-6 rounded-full bg-green-500/20 flex items-center justify-center flex-shrink-0 mt-0.5"><span class="text-green-400 text-[10px] sm:text-xs font-bold">1</span></div>
+                <p class="text-brand-text text-xs sm:text-sm">ব্যবহারকারী ব্যানারে ক্লিক করে (বা Enter/Space)</p>
+              </div>
+              <div class="flex items-start gap-2.5 sm:gap-3">
+                <div class="w-5 h-5 sm:w-6 sm:h-6 rounded-full bg-green-500/20 flex items-center justify-center flex-shrink-0 mt-0.5"><span class="text-green-400 text-[10px] sm:text-xs font-bold">2</span></div>
+                <p class="text-brand-text text-xs sm:text-sm"><code class="text-brand-cyan text-[11px] sm:text-xs">trackClick</code> কল হয়, sendBeacon রিকোয়েস্ট যায়</p>
+              </div>
+              <div class="flex items-start gap-2.5 sm:gap-3">
+                <div class="w-5 h-5 sm:w-6 sm:h-6 rounded-full bg-green-500/20 flex items-center justify-center flex-shrink-0 mt-0.5"><span class="text-green-400 text-[10px] sm:text-xs font-bold">3</span></div>
+                <p class="text-brand-text text-xs sm:text-sm">তারপর <code class="text-brand-cyan text-[11px] sm:text-xs">adsClickUrl</code> এ রিডাইরেক্ট হয়</p>
+              </div>
+            </div>
+            <div class="mt-4 sm:mt-5 code-block">
+              <pre class="text-gray-400 font-mono text-[10px] sm:text-[11px] leading-relaxed"><code>?event=click
+ &ad=5
+ &page=https://example.com
+ &ts=1721354400
+ &r=p3n9q</code></pre>
+            </div>
+          </div>
+
+        </div>
+
+        <div class="mt-6 sm:mt-8 text-center section-hidden">
+          <p class="text-brand-text text-[11px] sm:text-xs max-w-lg mx-auto">
+            <i class="bi bi-info-circle text-brand-cyan mr-1"></i>
+            ট্র্যাকিং URL না সেট করলে এই ফিচার সম্পূর্ণ নিষ্ক্রিয় থাকে। বাকি সব ফিচার স্বাভাবিকভাবে কাজ করবে।
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ═══════════════════════════════════════════
+         CTA
+         ═══════════════════════════════════════════ -->
+    <section class="relative py-16 sm:py-20 md:py-28 px-4 border-t border-white/5" aria-label="কল টু অ্যাকশন">
+      <div class="absolute inset-0" aria-hidden="true">
+        <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-72 h-72 sm:w-96 sm:h-96 bg-brand-cyan/5 rounded-full blur-3xl"></div>
+      </div>
+      <div class="relative max-w-3xl mx-auto text-center section-hidden">
+        <h2 class="text-2xl sm:text-3xl md:text-4xl lg:text-5xl font-black text-white mb-4 sm:mb-6">
+          আজই <span class="gradient-text">শুরু করুন</span>
+        </h2>
+        <p class="text-brand-text text-sm sm:text-base mb-8 sm:mb-10 max-w-xl mx-auto">
+          মাত্র ২ লাইন কোডে প্রোডাকশন লেভেলের অ্যাড ব্যানার সিস্টেম। ফ্রি, ওপেন, রেসপন্সিভ।
+        </p>
+        <div class="flex flex-col sm:flex-row items-center justify-center gap-3 sm:gap-4 mb-12 sm:mb-16 px-4 sm:px-0 opacity-0 animate-fade-in-up-d3">
+          <a href="#code" class="btn-primary-custom px-7 sm:px-8 py-3 sm:py-3.5 rounded-full text-sm sm:text-base w-full sm:w-auto">
+            <span class="flex items-center justify-center gap-2">
+              <i class="bi bi-arrow-up-circle"></i> কোড দেখুন
+            </span>
+          </a>
+          <a href="https://adscdn.pages.dev/demo" target="_blank" rel="noopener noreferrer" class="btn-outline-custom px-8 sm:px-10 py-3.5 sm:py-4 rounded-full text-sm sm:text-base w-full sm:w-auto">
+            <span class="flex items-center justify-center gap-2">
+              <i class="bi bi-eye"></i> লাইভ ডেমো
+            </span>
+          </a>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ═══════════════════════════════════════════
+       FOOTER
+       ═══════════════════════════════════════════ -->
+  <footer class="border-t border-white/5 py-8 sm:py-10 px-4" role="contentinfo">
+    <div class="max-w-6xl mx-auto">
+      <div class="flex flex-col md:flex-row items-center justify-between gap-4 sm:gap-6">
+        <div class="flex items-center gap-2.5">
+          <div class="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-gradient-to-br from-brand-indigo to-brand-violet flex items-center justify-center">
+            <i class="bi bi-lightning-charge-fill text-white text-xs sm:text-sm"></i>
+          </div>
+          <span class="text-white font-bold text-xs sm:text-sm">Ads Widget</span>
+          <span class="text-brand-cyan font-bold text-[10px] sm:text-xs bg-brand-cyan/10 px-1.5 py-0.5 rounded">v4.0</span>
+        </div>
+
+        <div class="flex items-center gap-4 sm:gap-6 text-[11px] sm:text-xs text-brand-text">
+          <a href="https://adscdn.pages.dev/" target="_blank" rel="noopener noreferrer" class="hover:text-brand-cyan transition-colors flex items-center gap-1">
+            <i class="bi bi-globe2"></i> adscdn.pages.dev
+          </a>
+          <a href="https://adscdn.pages.dev/ads-widget.v4.0.js" class="hover:text-brand-cyan transition-colors flex items-center gap-1">
+            <i class="bi bi-file-earmark-code"></i> JS ফাইল
+          </a>
+        </div>
+
+        <p class="text-[10px] sm:text-xs text-gray-500">
+          তৈরী করেছেন &bull; ❤️ &bull; মোঃ মোবারক হুসেন
+        </p>
+      </div>
+    </div>
+  </footer>
+
+  <!-- ═══════════════════════════════════════════
+       SCRIPTS
+       ═══════════════════════════════════════════ -->
+  <script>
+    (function () {
+      "use strict";
+
+      /* ── Copy Code to Clipboard ── */
+      function copyCode(id) {
+        var el = document.getElementById(id);
+        if (!el) return;
+        var text = el.textContent || el.innerText;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(showToast).catch(function () {
+            fallbackCopy(text);
+          });
+        } else {
+          fallbackCopy(text);
+        }
+      }
+
+      function fallbackCopy(text) {
+        var ta = document.createElement("textarea");
+        ta.value = text;
+        ta.style.cssText = "position:fixed;left:-9999px;top:0;opacity:0";
+        document.body.appendChild(ta);
+        ta.focus();
+        ta.select();
+        try { document.execCommand("copy"); } catch (e) { /* ignore */ }
+        document.body.removeChild(ta);
+        showToast();
+      }
+
+      function showToast() {
+        var toast = document.getElementById("copyToast");
+        toast.classList.add("show");
+        clearTimeout(showToast._timer);
+        showToast._timer = setTimeout(function () {
+          toast.classList.remove("show");
+        }, 2500);
+      }
+
+      /* ── Mobile Menu (FIX #8: close on outside click + scroll) ── */
+      var menuBtn = document.getElementById("mobileMenuBtn");
+      var menuIcon = document.getElementById("menuIcon");
+      var mobileMenu = document.getElementById("mobileMenu");
+      var menuOpen = false;
+
+      function closeMenu() {
+        menuOpen = false;
+        mobileMenu.classList.add("hidden");
+        menuIcon.className = "bi bi-list text-2xl";
+        menuBtn.setAttribute("aria-expanded", "false");
+      }
+
+      function toggleMenu() {
+        menuOpen = !menuOpen;
+        mobileMenu.classList.toggle("hidden", !menuOpen);
+        menuIcon.className = menuOpen ? "bi bi-x-lg text-2xl" : "bi bi-list text-2xl";
+        menuBtn.setAttribute("aria-expanded", String(menuOpen));
+      }
+
+      menuBtn.addEventListener("click", function (e) {
+        e.stopPropagation();
+        toggleMenu();
+      });
+
+      /* Close on link click */
+      mobileMenu.querySelectorAll("a").forEach(function (link) {
+        link.addEventListener("click", closeMenu);
+      });
+
+      /* Close on outside click */
+      document.addEventListener("click", function (e) {
+        if (menuOpen && !mobileMenu.contains(e.target) && !menuBtn.contains(e.target)) {
+          closeMenu();
+        }
+      });
+
+      /* Close on scroll */
+      var scrollCloseTimer = null;
+      window.addEventListener("scroll", function () {
+        if (menuOpen) {
+          clearTimeout(scrollCloseTimer);
+          scrollCloseTimer = setTimeout(closeMenu, 150);
+        }
+      }, { passive: true });
+
+      /* ── Navbar Scroll Effect (FIX #3: glass-nav class) ── */
+      var navbar = document.getElementById("navbar");
+
+      window.addEventListener("scroll", function () {
+        if (window.scrollY > 40) {
+          navbar.classList.add("glass-nav");
+        } else {
+          navbar.classList.remove("glass-nav");
+        }
+      }, { passive: true });
+
+      /* ── Scroll Reveal ── */
+      var revealObserver = new IntersectionObserver(function (entries) {
+        entries.forEach(function (entry) {
+          if (!entry.isIntersecting) return;
+
+          entry.target.classList.add("section-visible");
+
+          /* Counter animation */
+          var counters = entry.target.querySelectorAll("[data-count]");
+          counters.forEach(function (counter) {
+            if (counter.dataset.animated) return;
+            counter.dataset.animated = "1";
+            var target = parseInt(counter.dataset.count, 10);
+            var current = 0;
+            var step = Math.max(1, Math.ceil(target / 35));
+            var interval = setInterval(function () {
+              current += step;
+              if (current >= target) {
+                current = target;
+                clearInterval(interval);
+              }
+              counter.textContent = current;
+            }, 35);
+          });
+        });
+      }, { threshold: 0.1, rootMargin: "0px 0px -30px 0px" });
+
+      document.querySelectorAll(".section-hidden").forEach(function (el) {
+        revealObserver.observe(el);
+      });
+
+      /* ── Smooth Scroll (FIX #11: skip href="#") ── */
+      document.querySelectorAll('a[href^="#"]').forEach(function (a) {
+        var href = a.getAttribute("href");
+        /* Skip "#" and "#!" — only process real anchor IDs */
+        if (!href || href === "#" || href.length < 2) return;
+
+        a.addEventListener("click", function (e) {
+          var targetEl = document.querySelector(href);
+          if (targetEl) {
+            e.preventDefault();
+            var navHeight = navbar ? navbar.offsetHeight : 60;
+            var top = targetEl.getBoundingClientRect().top + window.scrollY - navHeight - 12;
+            window.scrollTo({ top: top, behavior: "smooth" });
+          }
+        });
+      });
+
+      /* Expose copyCode globally for onclick handlers */
+      window.copyCode = copyCode;
+
+      /* ═══════════════════════════════════════
+         THEME TOGGLE (Dark / Light)
+         ═══════════════════════════════════════ */
+      var STORAGE_KEY = "ads-widget-theme";
+      var html = document.documentElement;
+      var toggleDesktop = document.getElementById("themeToggleDesktop");
+      var toggleMobile = document.getElementById("themeToggleMobile");
+
+      function getCurrentTheme() {
+        return html.getAttribute("data-theme") || "dark";
+      }
+
+      function setTheme(theme, animate) {
+        if (animate) {
+          html.classList.add("transitioning");
+          setTimeout(function () { html.classList.remove("transitioning"); }, 400);
+        }
+        html.setAttribute("data-theme", theme);
+        try { localStorage.setItem(STORAGE_KEY, theme); } catch (e) { /* ignore */ }
+
+        /* Update toggle icons */
+        var iconClass = theme === "light" ? "bi bi-sun-fill" : "bi bi-moon-stars-fill";
+        var isChecked = theme === "light" ? "true" : "false";
+        [toggleDesktop, toggleMobile].forEach(function (btn) {
+          if (!btn) return;
+          var icon = btn.querySelector("i");
+          if (icon) icon.className = iconClass;
+          btn.setAttribute("aria-checked", isChecked);
+        });
+      }
+
+      function toggleTheme() {
+        var next = getCurrentTheme() === "dark" ? "light" : "dark";
+        setTheme(next, true);
+      }
+
+      /* Load saved theme or respect OS preference */
+      (function initTheme() {
+        var saved = null;
+        try { saved = localStorage.getItem(STORAGE_KEY); } catch (e) { /* ignore */ }
+
+        if (saved === "light" || saved === "dark") {
+          setTheme(saved, false);
+        } else if (window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches) {
+          setTheme("light", false);
+        } else {
+          setTheme("dark", false);
+        }
+      })();
+
+      /* Bind click events */
+      if (toggleDesktop) toggleDesktop.addEventListener("click", toggleTheme);
+      if (toggleMobile) toggleMobile.addEventListener("click", toggleTheme);
+    })();
+  </script>
+</body>
+</html>

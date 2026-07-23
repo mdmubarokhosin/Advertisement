@@ -1,0 +1,1304 @@
+<!DOCTYPE html>
+<html lang="bn" class="dark" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ads Widget — Live Demo | v1.0 → v4.0</title>
+  <meta name="description" content="Ads Widget এর চারটি ভার্সনের লাইভ প্রিভিউ দেখুন। iframe থেকে Shadow DOM পর্যন্ত সম্পূর্ণ যাত্রা।" />
+
+  <!-- Theme: prevent flash of wrong theme -->
+  <script>
+    (function(){try{var t=localStorage.getItem("ads-widget-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t);else if(window.matchMedia&&window.matchMedia("(prefers-color-scheme:light)").matches)document.documentElement.setAttribute("data-theme","light");}catch(e){}})();
+  </script>
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Bootstrap Icons CDN -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" />
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['JetBrains Mono', 'Fira Code', 'monospace'],
+          },
+          colors: {
+            brand: {
+              50:  '#f0fdfa', 100: '#ccfbf1', 200: '#99f6e4',
+              300: '#5eead4', 400: '#2dd4bf', 500: '#14b8a6',
+              600: '#0d9488', 700: '#0f766e', 800: '#115e59',
+              900: '#134e4a', 950: '#042f2e',
+            },
+            surface: {
+              900: '#0a0e1f', 800: '#0f1326',
+              700: '#15192f', 600: '#1c2038', 500: '#242848',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      background: #0a0e1f;
+      color: #e2e8f0;
+      font-family: 'Inter', system-ui, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    ::-webkit-scrollbar { width: 8px; }
+    ::-webkit-scrollbar-track { background: #0f1326; }
+    ::-webkit-scrollbar-thumb { background: #1c2038; border-radius: 4px; }
+    ::-webkit-scrollbar-thumb:hover { background: #242848; }
+
+    .gradient-text {
+      background: linear-gradient(135deg, #2dd4bf, #0d9488, #06b6d4);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .glass-card {
+      background: rgba(15, 19, 38, 0.7);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      border-radius: 16px;
+      transition: border-color 0.3s ease, box-shadow 0.3s ease;
+    }
+    .glass-card:hover {
+      border-color: rgba(13, 148, 136, 0.25);
+      box-shadow: 0 0 40px rgba(13, 148, 136, 0.08);
+    }
+
+    .badge-v1 { background: linear-gradient(135deg, #dc2626, #b91c1c); }
+    .badge-v2 { background: linear-gradient(135deg, #ea580c, #c2410c); }
+    .badge-v3 { background: linear-gradient(135deg, #0d9488, #0f766e); }
+    .badge-v4 { background: linear-gradient(135deg, #0d9488, #06b6d4); }
+
+    /* ── Code Block ── */
+    .code-block {
+      background: #0a0e1f;
+      border: 1px solid rgba(255, 255, 255, 0.05);
+      border-radius: 12px;
+      overflow: hidden;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 13px;
+      line-height: 1.7;
+    }
+    .code-header {
+      background: rgba(255, 255, 255, 0.03);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+      padding: 10px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .code-dots { display: flex; gap: 6px; }
+    .code-dots span { width: 10px; height: 10px; border-radius: 50%; }
+    .code-body {
+      padding: 16px 20px;
+      overflow-x: auto;
+      white-space: pre;
+      color: #94a3b8;
+    }
+    .code-body .kw  { color: #c084fc; }
+    .code-body .str { color: #34d399; }
+    .code-body .cm  { color: #475569; font-style: italic; }
+    .code-body .fn  { color: #60a5fa; }
+    .code-body .prop{ color: #fbbf24; }
+    .code-body .tag { color: #f472b6; }
+    .code-body .attr{ color: #38bdf8; }
+    .code-body .num { color: #fb923c; }
+
+    .copy-btn {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      color: #94a3b8;
+      padding: 4px 12px;
+      border-radius: 6px;
+      font-size: 12px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      font-family: 'Inter', sans-serif;
+    }
+    .copy-btn:hover {
+      background: rgba(13, 148, 136, 0.18);
+      border-color: rgba(13, 148, 136, 0.35);
+      color: #2dd4bf;
+    }
+
+    /* ── Toast ── */
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      background: #0d9488;
+      color: #fff;
+      padding: 10px 20px;
+      border-radius: 10px;
+      font-size: 14px;
+      font-weight: 500;
+      transform: translateY(100px);
+      opacity: 0;
+      transition: all 0.3s ease;
+      z-index: 9999;
+      pointer-events: none;
+    }
+    .toast.show { transform: translateY(0); opacity: 1; }
+
+    /* ── Preview Frame ── */
+    .preview-frame {
+      background: linear-gradient(135deg, #0d1224, #131730);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      border-radius: 12px;
+      padding: 20px;
+      min-height: 110px;
+      position: relative;
+      overflow: hidden;
+    }
+    .preview-frame::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 3px;
+      background: linear-gradient(90deg, #0d9488, #06b6d4, #0d9488);
+      opacity: 0.6;
+    }
+    .preview-label {
+      position: absolute;
+      top: 10px; right: 14px;
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 1.5px;
+      color: #2dd4bf;
+      opacity: 0.7;
+    }
+    .preview-iframe {
+      width: 100%;
+      border: none;
+      display: block;
+      min-height: 80px;
+      background: transparent;
+    }
+
+    /* ── Feature Items ── */
+    .feature-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 0;
+      font-size: 14px;
+      color: #94a3b8;
+    }
+    .feature-item i { font-size: 16px; flex-shrink: 0; }
+    .feature-yes     { color: #34d399; }
+    .feature-no      { color: #ef4444; }
+    .feature-partial { color: #fbbf24; }
+
+    /* ── Scroll Reveal ── */
+    .reveal {
+      opacity: 0;
+      transform: translateY(30px);
+      transition: opacity 0.6s ease, transform 0.6s ease;
+    }
+    .reveal.visible { opacity: 1; transform: translateY(0); }
+
+    /* ── Comparison Table ── */
+    .compare-table {
+      width: 100%;
+      border-collapse: separate;
+      border-spacing: 0;
+      font-size: 14px;
+    }
+    .compare-table th,
+    .compare-table td {
+      padding: 12px 16px;
+      text-align: center;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+    }
+    .compare-table thead th {
+      background: rgba(13, 148, 136, 0.10);
+      color: #e2e8f0;
+      font-weight: 700;
+      font-size: 13px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    .compare-table thead th:first-child { text-align: left; border-radius: 10px 0 0 0; }
+    .compare-table thead th:last-child  { border-radius: 0 10px 0 0; }
+    .compare-table tbody td:first-child { text-align: left; color: #cbd5e1; font-weight: 500; }
+    .compare-table tbody tr:hover { background: rgba(13, 148, 136, 0.04); }
+
+    /* ═══════════════════════════════════════
+       LIGHT MODE OVERRIDES
+       ═══════════════════════════════════════ */
+    [data-theme="light"] {
+      --bg-primary: #f8fafc;
+      --bg-secondary: #f1f5f9;
+      --bg-card: #ffffff;
+      --bg-glass: rgba(255, 255, 255, 0.78);
+      --border-color: rgba(0, 0, 0, 0.08);
+      --text-primary: #0f172a;
+      --text-secondary: #475569;
+      --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.06);
+      --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.08);
+    }
+
+    /* ── Theme Transition ── */
+    html.transitioning,
+    html.transitioning *,
+    html.transitioning *::before,
+    html.transitioning *::after {
+      transition: background-color 0.35s ease, color 0.35s ease, border-color 0.35s ease, box-shadow 0.35s ease !important;
+    }
+
+    /* ── Light: Body ── */
+    [data-theme="light"] body {
+      background: linear-gradient(160deg, #f8fafc 0%, #eef2ff 50%, #f1f5f9 100%);
+      color: var(--text-secondary);
+    }
+    [data-theme="light"] ::-webkit-scrollbar-track { background: #f1f5f9; }
+    [data-theme="light"] ::-webkit-scrollbar-thumb { background: #cbd5e1; }
+    [data-theme="light"] ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+    /* ── Light: Glass ── */
+    [data-theme="light"] .glass-card {
+      background: var(--bg-glass);
+      border-color: var(--border-color);
+      box-shadow: var(--shadow-sm);
+    }
+    [data-theme="light"] .glass-card:hover {
+      border-color: rgba(13, 148, 136, 0.30);
+      box-shadow: 0 0 40px rgba(13, 148, 136, 0.08), var(--shadow-md);
+    }
+
+    /* ── Light: Navbar ── */
+    [data-theme="light"] nav {
+      background: rgba(255, 255, 255, 0.85) !important;
+      border-bottom-color: var(--border-color) !important;
+    }
+
+    /* ── Light: Gradient Text ── */
+    [data-theme="light"] .gradient-text {
+      background: linear-gradient(135deg, #0f766e, #0891b2);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    /* ── Light: Code Block ── */
+    [data-theme="light"] .code-block {
+      background: #042f2e;
+      border-color: rgba(13, 148, 136, 0.2);
+    }
+    [data-theme="light"] .code-header {
+      background: rgba(255, 255, 255, 0.03);
+      border-bottom-color: rgba(255, 255, 255, 0.06);
+    }
+
+    /* ── Light: Preview Frame ── */
+    [data-theme="light"] .preview-frame {
+      background: linear-gradient(135deg, #f1f5f9, #ccfbf1);
+      border-color: var(--border-color);
+    }
+
+    /* ── Light: Text ── */
+    [data-theme="light"] .text-white,
+    [data-theme="light"] .text-slate-400 {
+      color: var(--text-secondary) !important;
+    }
+    [data-theme="light"] .text-slate-500 {
+      color: #64748b !important;
+    }
+    [data-theme="light"] .text-slate-600 {
+      color: #64748b !important;
+    }
+    [data-theme="light"] h1, [data-theme="light"] h2, [data-theme="light"] h3,
+    [data-theme="light"] .text-white.font-bold, [data-theme="light"] .text-white.font-black,
+    [data-theme="light"] .text-white.font-semibold {
+      color: var(--text-primary) !important;
+    }
+
+    /* ── Light: Borders ── */
+    [data-theme="light"] .border-white\/5 {
+      border-color: var(--border-color) !important;
+    }
+    [data-theme="light"] .border-t {
+      border-top-color: var(--border-color) !important;
+    }
+
+    /* ── Light: Buttons ── */
+    [data-theme="light"] .bg-white\/5 {
+      background-color: rgba(0, 0, 0, 0.04) !important;
+    }
+    [data-theme="light"] .hover\:bg-white\/5:hover {
+      background: rgba(0, 0, 0, 0.06) !important;
+    }
+    [data-theme="light"] .bg-white\/\[0\.02\] {
+      background-color: rgba(0, 0, 0, 0.03) !important;
+    }
+    [data-theme="light"] .border-white\/\[0\.05\] {
+      border-color: var(--border-color) !important;
+    }
+
+    /* ── Light: Badge BGs ── */
+    [data-theme="light"] .bg-brand-400\/10 {
+      background-color: rgba(13, 148, 136, 0.10) !important;
+    }
+    [data-theme="light"] .border-brand-400\/20 {
+      border-color: rgba(13, 148, 136, 0.30) !important;
+    }
+    [data-theme="light"] .bg-emerald-400\/10 {
+      background-color: rgba(16, 185, 129, 0.08) !important;
+    }
+    [data-theme="light"] .text-brand-400 {
+      color: #0d9488 !important;
+    }
+    [data-theme="light"] .text-emerald-400 {
+      color: #059669 !important;
+    }
+
+    /* ── Light: Feature Item Icons ── */
+    [data-theme="light"] .feature-item { color: var(--text-secondary); }
+
+    /* ── Light: Toast ── */
+    [data-theme="light"] .toast {
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      box-shadow: var(--shadow-md);
+      color: var(--text-primary);
+    }
+
+    /* ── Light: CTA Card ── */
+    [data-theme="light"] .glass-card[style] {
+      border-color: rgba(13, 148, 136, 0.25) !important;
+    }
+
+    /* ── Light: Comparison Table ── */
+    [data-theme="light"] .compare-table thead th {
+      background: rgba(13, 148, 136, 0.08);
+      color: var(--text-primary);
+    }
+    [data-theme="light"] .compare-table tbody td {
+      color: var(--text-secondary);
+    }
+    [data-theme="light"] .compare-table tbody td:first-child {
+      color: var(--text-primary);
+    }
+    [data-theme="light"] .compare-table tbody tr:hover {
+      background: rgba(13, 148, 136, 0.05);
+    }
+    [data-theme="light"] .compare-table {
+      border-color: var(--border-color);
+    }
+
+    /* ── Theme Toggle Button ── */
+    .theme-toggle {
+      position: relative;
+      width: 44px;
+      height: 26px;
+      border-radius: 13px;
+      background: #334155;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      cursor: pointer;
+      transition: all 0.3s ease;
+      flex-shrink: 0;
+    }
+    [data-theme="light"] .theme-toggle {
+      background: #cbd5e1;
+      border-color: rgba(0, 0, 0, 0.1);
+    }
+    .theme-toggle-knob {
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #fbbf24;
+      transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .theme-toggle-knob i {
+      font-size: 10px;
+      color: #92400e;
+      transition: all 0.3s ease;
+    }
+    [data-theme="light"] .theme-toggle-knob {
+      left: 21px;
+      background: #60a5fa;
+    }
+    [data-theme="light"] .theme-toggle-knob i {
+      color: #1e3a5f;
+    }
+
+    /* ── Responsive ── */
+    @media (max-width: 640px) {
+      .code-body { font-size: 11px; padding: 12px 14px; }
+      .compare-table { font-size: 12px; }
+      .compare-table th, .compare-table td { padding: 8px 10px; }
+    }
+  </style>
+</head>
+
+<body class="min-h-screen">
+
+  <!-- ═══════════════════════════════════════
+       NAVBAR
+       ═══════════════════════════════════════ -->
+  <nav class="fixed top-0 left-0 right-0 z-50 bg-surface-900/80 backdrop-blur-xl border-b border-white/5">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
+      <a href="#" class="flex items-center gap-3 no-underline">
+        <div class="w-9 h-9 rounded-lg bg-gradient-to-br from-brand-400 to-brand-600 flex items-center justify-center">
+          <i class="bi bi-megaphone-fill text-white text-sm"></i>
+        </div>
+        <span class="text-white font-bold text-lg tracking-tight">Ads Widget</span>
+        <span class="hidden sm:inline-block text-xs font-mono font-semibold text-brand-400 bg-brand-400/10 px-2 py-0.5 rounded-full">DEMO</span>
+      </a>
+      <div class="flex items-center gap-2 sm:gap-4">
+        <a href="#comparison" class="text-sm text-slate-400 hover:text-white transition-colors hidden sm:inline">Comparison</a>
+        <a href="#code" class="text-sm text-slate-400 hover:text-white transition-colors hidden sm:inline">Code</a>
+        <!-- Theme Toggle -->
+        <button id="themeToggle" class="theme-toggle" aria-label="থিম পরিবর্তন করুন" role="switch" aria-checked="false">
+          <span class="theme-toggle-knob"><i class="bi bi-moon-stars-fill"></i></span>
+        </button>
+        <a href="https://adscdn.pages.dev" target="_blank" rel="noopener"
+           class="inline-flex items-center gap-2 bg-brand-600 hover:bg-brand-500 text-white text-sm font-semibold px-4 py-2 rounded-lg transition-colors">
+          <i class="bi bi-box-arrow-up-right text-xs"></i>
+          <span class="hidden sm:inline">Live Site</span>
+        </a>
+      </div>
+    </div>
+  </nav>
+
+
+  <!-- ═══════════════════════════════════════
+       HERO
+       ═══════════════════════════════════════ -->
+  <header class="pt-28 pb-16 sm:pt-36 sm:pb-24 text-center px-4">
+    <div class="max-w-3xl mx-auto">
+      <div class="inline-flex items-center gap-2 bg-brand-400/10 border border-brand-400/20 rounded-full px-4 py-1.5 mb-6">
+        <span class="w-2 h-2 bg-brand-400 rounded-full animate-pulse"></span>
+        <span class="text-brand-400 text-sm font-semibold">Live Preview — All Versions</span>
+      </div>
+      <h1 class="text-4xl sm:text-5xl lg:text-6xl font-black text-white leading-tight mb-5">
+        v1.0 থেকে <span class="gradient-text">v4.0</span> পর্যন্ত
+        <br />সম্পূর্ণ যাত্রা
+      </h1>
+      <p class="text-slate-400 text-lg sm:text-xl max-w-2xl mx-auto leading-relaxed">
+        iframe থেকে Shadow DOM — প্রতিটি ভার্সনের লাইভ প্রিভিউ দেখুন এবং বুঝুন কিভাবে একটি অ্যাড উইজেট প্রোডাকশন লেভেলে পৌঁছেছে।
+      </p>
+      <div class="flex flex-wrap justify-center gap-3 mt-8">
+        <a href="#v1" class="inline-flex items-center gap-2 bg-white/5 hover:bg-white/10 border border-white/10 text-white font-semibold px-5 py-2.5 rounded-lg transition-all text-sm">
+          <i class="bi bi-play-circle"></i> v1.0 দেখুন
+        </a>
+        <a href="#v4" class="inline-flex items-center gap-2 bg-gradient-to-r from-brand-500 to-brand-600 hover:from-brand-400 hover:to-brand-500 text-white font-semibold px-5 py-2.5 rounded-lg transition-all text-sm shadow-lg shadow-brand-500/20">
+          <i class="bi bi-stars"></i> v4.0 দেখুন
+        </a>
+      </div>
+    </div>
+  </header>
+
+
+  <!-- ═══════════════════════════════════════
+       EVOLUTION TIMELINE
+       ═══════════════════════════════════════ -->
+  <section class="max-w-4xl mx-auto px-4 pb-16 reveal">
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
+      <a href="#v1" class="glass-card p-4 sm:p-5 text-center no-underline hover:scale-[1.02] transition-transform">
+        <span class="inline-block badge-v1 text-white text-xs font-bold px-3 py-1 rounded-full mb-3">v1.0</span>
+        <p class="text-slate-400 text-sm">Basic iframe</p>
+        <p class="text-slate-600 text-xs mt-1">Jan 2025</p>
+      </a>
+      <a href="#v2" class="glass-card p-4 sm:p-5 text-center no-underline hover:scale-[1.02] transition-transform">
+        <span class="inline-block badge-v2 text-white text-xs font-bold px-3 py-1 rounded-full mb-3">v2.0</span>
+        <p class="text-slate-400 text-sm">Improved iframe</p>
+        <p class="text-slate-600 text-xs mt-1">Mar 2025</p>
+      </a>
+      <a href="#v3" class="glass-card p-4 sm:p-5 text-center no-underline hover:scale-[1.02] transition-transform">
+        <span class="inline-block badge-v3 text-white text-xs font-bold px-3 py-1 rounded-full mb-3">v3.0</span>
+        <p class="text-slate-400 text-sm">Shadow DOM</p>
+        <p class="text-slate-600 text-xs mt-1">May 2025</p>
+      </a>
+      <a href="#v4" class="glass-card p-4 sm:p-5 text-center no-underline hover:scale-[1.02] transition-transform">
+        <span class="inline-block badge-v4 text-white text-xs font-bold px-3 py-1 rounded-full mb-3">v4.0</span>
+        <p class="text-slate-400 text-sm">Production</p>
+        <p class="text-slate-600 text-xs mt-1">Jul 2025</p>
+      </a>
+    </div>
+  </section>
+
+
+  <!-- ═══════════════════════════════════════
+       V1.0 — BASIC IFRAME
+       ═══════════════════════════════════════ -->
+  <section id="v1" class="max-w-4xl mx-auto px-4 pb-20 reveal">
+    <div class="glass-card p-6 sm:p-8">
+      <div class="flex flex-wrap items-start justify-between gap-4 mb-6">
+        <div>
+          <div class="flex items-center gap-3 mb-2">
+            <span class="badge-v1 text-white text-xs font-bold px-3 py-1 rounded-full">v1.0</span>
+            <h2 class="text-2xl sm:text-3xl font-black text-white">Basic iframe</h2>
+          </div>
+          <p class="text-slate-400 text-sm sm:text-base max-w-xl">
+            সবচেয়ে সাধারণ ভার্সন — একটি সাধারণ iframe দিয়ে র‍্যান্ডম অ্যাড HTML ফাইল লোড করে।
+            কোনো responsive handling, error handling বা CSS isolation নেই।
+          </p>
+        </div>
+        <span class="inline-flex items-center gap-1 text-xs text-slate-500 bg-white/5 px-2 py-1 rounded">
+          <i class="bi bi-file-earmark-code"></i> ~20 lines
+        </span>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-1 mb-8">
+        <div class="feature-item"><i class="bi bi-check-circle-fill feature-yes"></i><span>র‍্যান্ডম অ্যাড লোড</span></div>
+        <div class="feature-item"><i class="bi bi-x-circle-fill feature-no"></i><span>Responsive না</span></div>
+        <div class="feature-item"><i class="bi bi-x-circle-fill feature-no"></i><span>iframe height cutting</span></div>
+        <div class="feature-item"><i class="bi bi-x-circle-fill feature-no"></i><span>Error handling নেই</span></div>
+        <div class="feature-item"><i class="bi bi-x-circle-fill feature-no"></i><span>CSS isolation নেই</span></div>
+        <div class="feature-item"><i class="bi bi-x-circle-fill feature-no"></i><span>Tracking নেই</span></div>
+      </div>
+
+      <!-- Live Preview -->
+      <div class="mb-6">
+        <div class="flex items-center gap-2 mb-3">
+          <i class="bi bi-broadcast text-brand-400"></i>
+          <span class="text-white font-semibold text-sm">Live Preview</span>
+          <span class="w-1.5 h-1.5 bg-red-500 rounded-full animate-pulse"></span>
+        </div>
+        <div class="preview-frame">
+          <span class="preview-label">v1.0</span>
+          <iframe id="iframe-v1" class="preview-iframe" height="90"></iframe>
+        </div>
+      </div>
+
+      <!-- Code -->
+      <div class="code-block">
+        <div class="code-header">
+          <div class="code-dots">
+            <span style="background:#ef4444"></span>
+            <span style="background:#fbbf24"></span>
+            <span style="background:#22c55e"></span>
+          </div>
+          <button class="copy-btn" onclick="copyCode('code-v1')"><i class="bi bi-clipboard"></i> Copy</button>
+        </div>
+        <div class="code-body" id="code-v1">&lt;<span class="tag">script</span>&gt;
+  <span class="prop">window</span>.<span class="fn">adsClickUrl</span> = <span class="str">"https://your-link.com"</span>;
+&lt;/<span class="tag">script</span>&gt;
+&lt;<span class="tag">script</span> <span class="attr">src</span>=<span class="str">"https://adscdn.pages.dev/ads-widget.v1.0.js"</span>&gt;&lt;/<span class="tag">script</span>&gt;</div>
+      </div>
+    </div>
+  </section>
+
+
+  <!-- ═══════════════════════════════════════
+       V2.0 — IMPROVED IFRAME
+       ═══════════════════════════════════════ -->
+  <section id="v2" class="max-w-4xl mx-auto px-4 pb-20 reveal">
+    <div class="glass-card p-6 sm:p-8">
+      <div class="flex flex-wrap items-start justify-between gap-4 mb-6">
+        <div>
+          <div class="flex items-center gap-3 mb-2">
+            <span class="badge-v2 text-white text-xs font-bold px-3 py-1 rounded-full">v2.0</span>
+            <h2 class="text-2xl sm:text-3xl font-black text-white">Improved iframe</h2>
+          </div>
+          <p class="text-slate-400 text-sm sm:text-base max-w-xl">
+            v1.0 থেকে উন্নতি — wrapper div, shadow, border-radius, lazy loading এবং basic fetch error check যোগ।
+            তবে iframe-এর inherent height cutting সমস্যা থেকে যায়।
+          </p>
+        </div>
+        <span class="inline-flex items-center gap-1 text-xs text-slate-500 bg-white/5 px-2 py-1 rounded">
+          <i class="bi bi-file-earmark-code"></i> ~40 lines
+        </span>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-1 mb-8">
+        <div class="feature-item"><i class="bi bi-check-circle-fill feature-yes"></i><span>র‍্যান্ডম অ্যাড লোড</span></div>
+        <div class="feature-item"><i class="bi bi-check-circle-fill feature-yes"></i><span>Wrapper div + shadow</span></div>
+        <div class="feature-item"><i class="bi bi-check-circle-fill feature-yes"></i><span>Lazy loading</span></div>
+        <div class="feature-item"><i class="bi bi-check-circle-fill feature-yes"></i><span>Basic error handling</span></div>
+        <div class="feature-item"><i class="bi bi-check-circle-fill feature-yes"></i><span>ARIA attributes</span></div>
+        <div class="feature-item"><i class="bi bi-exclamation-triangle-fill feature-partial"></i><span>iframe height সমস্যা আছে</span></div>
+      </div>
+
+      <div class="mb-6">
+        <div class="flex items-center gap-2 mb-3">
+          <i class="bi bi-broadcast text-brand-400"></i>
+          <span class="text-white font-semibold text-sm">Live Preview</span>
+          <span class="w-1.5 h-1.5 bg-red-500 rounded-full animate-pulse"></span>
+        </div>
+        <div class="preview-frame">
+          <span class="preview-label">v2.0</span>
+          <iframe id="iframe-v2" class="preview-iframe" height="95"></iframe>
+        </div>
+      </div>
+
+      <div class="code-block">
+        <div class="code-header">
+          <div class="code-dots">
+            <span style="background:#ef4444"></span>
+            <span style="background:#fbbf24"></span>
+            <span style="background:#22c55e"></span>
+          </div>
+          <button class="copy-btn" onclick="copyCode('code-v2')"><i class="bi bi-clipboard"></i> Copy</button>
+        </div>
+        <div class="code-body" id="code-v2">&lt;<span class="tag">script</span>&gt;
+  <span class="prop">window</span>.<span class="fn">adsClickUrl</span> = <span class="str">"https://your-link.com"</span>;
+&lt;/<span class="tag">script</span>&gt;
+&lt;<span class="tag">script</span> <span class="attr">src</span>=<span class="str">"https://adscdn.pages.dev/ads-widget.v2.0.js"</span>
+  <span class="attr">defer</span>&gt;&lt;/<span class="tag">script</span>&gt;</div>
+      </div>
+    </div>
+  </section>
+
+
+  <!-- ═══════════════════════════════════════
+       V3.0 — SHADOW DOM
+       ═══════════════════════════════════════ -->
+  <section id="v3" class="max-w-4xl mx-auto px-4 pb-20 reveal">
+    <div class="glass-card p-6 sm:p-8">
+      <div class="flex flex-wrap items-start justify-between gap-4 mb-6">
+        <div>
+          <div class="flex items-center gap-3 mb-2">
+            <span class="badge-v3 text-white text-xs font-bold px-3 py-1 rounded-full">v3.0</span>
+            <h2 class="text-2xl sm:text-3xl font-black text-white">Shadow DOM</h2>
+            <span class="text-xs font-semibold text-brand-400 bg-brand-400/10 px-2 py-0.5 rounded-full">Breaking Change</span>
+          </div>
+          <p class="text-slate-400 text-sm sm:text-base max-w-xl">
+            সম্পূর্ণ আর্কিটেকচার পরিবর্তন — iframe বাদ। Shadow DOM + fetch() দিয়ে CSS আইসোলেশন,
+            অটো height, responsive design এবং silent fail error handling।
+          </p>
+        </div>
+        <span class="inline-flex items-center gap-1 text-xs text-slate-500 bg-white/5 px-2 py-1 rounded">
+          <i class="bi bi-file-earmark-code"></i> ~90 lines
+        </span>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-1 mb-8">
+        <div class="feature-item"><i class="bi bi-check-circle-fill feature-yes"></i><span>Shadow DOM (CSS isolation)</span></div>
+        <div class="feature-item"><i class="bi bi-check-circle-fill feature-yes"></i><span>fetch() API</span></div>
+        <div class="feature-item"><i class="bi bi-check-circle-fill feature-yes"></i><span>অটো height (কোনো cutting নেই)</span></div>
+        <div class="feature-item"><i class="bi bi-check-circle-fill feature-yes"></i><span>Responsive ডিজাইন</span></div>
+        <div class="feature-item"><i class="bi bi-check-circle-fill feature-yes"></i><span>Silent fail error handling</span></div>
+        <div class="feature-item"><i class="bi bi-check-circle-fill feature-yes"></i><span>ARIA + Keyboard nav</span></div>
+      </div>
+
+      <div class="mb-6">
+        <div class="flex items-center gap-2 mb-3">
+          <i class="bi bi-broadcast text-brand-400"></i>
+          <span class="text-white font-semibold text-sm">Live Preview</span>
+          <span class="w-1.5 h-1.5 bg-red-500 rounded-full animate-pulse"></span>
+        </div>
+        <div class="preview-frame">
+          <span class="preview-label">v3.0</span>
+          <iframe id="iframe-v3" class="preview-iframe" height="90"></iframe>
+        </div>
+      </div>
+
+      <div class="code-block">
+        <div class="code-header">
+          <div class="code-dots">
+            <span style="background:#ef4444"></span>
+            <span style="background:#fbbf24"></span>
+            <span style="background:#22c55e"></span>
+          </div>
+          <button class="copy-btn" onclick="copyCode('code-v3')"><i class="bi bi-clipboard"></i> Copy</button>
+        </div>
+        <div class="code-body" id="code-v3">&lt;<span class="tag">script</span>&gt;
+  <span class="prop">window</span>.<span class="fn">adsClickUrl</span> = <span class="str">"https://your-link.com"</span>;
+&lt;/<span class="tag">script</span>&gt;
+&lt;<span class="tag">script</span> <span class="attr">src</span>=<span class="str">"https://adscdn.pages.dev/ads-widget.v3.0.js"</span>
+  <span class="attr">defer</span>&gt;&lt;/<span class="tag">script</span>&gt;</div>
+      </div>
+    </div>
+  </section>
+
+
+  <!-- ═══════════════════════════════════════
+       V4.0 — PRODUCTION LEVEL
+       ═══════════════════════════════════════ -->
+  <section id="v4" class="max-w-4xl mx-auto px-4 pb-20 reveal">
+    <div class="glass-card p-6 sm:p-8">
+      <div class="flex flex-wrap items-start justify-between gap-4 mb-6">
+        <div>
+          <div class="flex items-center gap-3 mb-2">
+            <span class="badge-v4 text-white text-xs font-bold px-3 py-1 rounded-full">v4.0</span>
+            <h2 class="text-2xl sm:text-3xl font-black text-white">Production Level</h2>
+            <span class="text-xs font-semibold text-emerald-400 bg-emerald-400/10 px-2 py-0.5 rounded-full">Latest</span>
+          </div>
+          <p class="text-slate-400 text-sm sm:text-base max-w-xl">
+            v3.0 এর উপর ভিত্তি করে ট্র্যাকিং, রোটেশন, সেশন ম্যানেজমেন্ট, রিট্রাই লজিক এবং
+            ডার্ক/লাইট মোড ডিটেকশন যোগ — সম্পূর্ণ প্রোডাকশন লেভেল।
+          </p>
+        </div>
+        <span class="inline-flex items-center gap-1 text-xs text-slate-500 bg-white/5 px-2 py-1 rounded">
+          <i class="bi bi-file-earmark-code"></i> ~500 lines
+        </span>
+      </div>
+
+      <!-- v4.0 New Features Grid -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 mb-8">
+        <div class="flex items-start gap-3 bg-white/[0.02] border border-white/5 rounded-xl p-4">
+          <div class="w-8 h-8 rounded-lg bg-emerald-500/15 flex items-center justify-center flex-shrink-0 mt-0.5">
+            <i class="bi bi-bar-chart-fill text-emerald-400 text-sm"></i>
+          </div>
+          <div>
+            <p class="text-white text-sm font-semibold">ক্লিক ও ইম্প্রেশন ট্র্যাকিং</p>
+            <p class="text-slate-500 text-xs mt-1">sendBeacon + Image fallback</p>
+          </div>
+        </div>
+        <div class="flex items-start gap-3 bg-white/[0.02] border border-white/5 rounded-xl p-4">
+          <div class="w-8 h-8 rounded-lg bg-blue-500/15 flex items-center justify-center flex-shrink-0 mt-0.5">
+            <i class="bi bi-arrow-repeat text-blue-400 text-sm"></i>
+          </div>
+          <div>
+            <p class="text-white text-sm font-semibold">অ্যাড রোটেশন / ক্যারোসেল</p>
+            <p class="text-slate-500 text-xs mt-1">Fade transition, tab pause</p>
+          </div>
+        </div>
+        <div class="flex items-start gap-3 bg-white/[0.02] border border-white/5 rounded-xl p-4">
+          <div class="w-8 h-8 rounded-lg bg-purple-500/15 flex items-center justify-center flex-shrink-0 mt-0.5">
+            <i class="bi bi-fingerprint text-purple-400 text-sm"></i>
+          </div>
+          <div>
+            <p class="text-white text-sm font-semibold">সেশন ডুপ্লিকেট এড়ানো</p>
+            <p class="text-slate-500 text-xs mt-1">sessionStorage based</p>
+          </div>
+        </div>
+        <div class="flex items-start gap-3 bg-white/[0.02] border border-white/5 rounded-xl p-4">
+          <div class="w-8 h-8 rounded-lg bg-rose-500/15 flex items-center justify-center flex-shrink-0 mt-0.5">
+            <i class="bi bi-bullseye text-rose-400 text-sm"></i>
+          </div>
+          <div>
+            <p class="text-white text-sm font-semibold">ইম্প্রেশন ট্র্যাকিং পিক্সেল</p>
+            <p class="text-slate-500 text-xs mt-1">1x1 img pixel</p>
+          </div>
+        </div>
+        <div class="flex items-start gap-3 bg-white/[0.02] border border-white/5 rounded-xl p-4">
+          <div class="w-8 h-8 rounded-lg bg-amber-500/15 flex items-center justify-center flex-shrink-0 mt-0.5">
+            <i class="bi bi-arrow-clockwise text-amber-400 text-sm"></i>
+          </div>
+          <div>
+            <p class="text-white text-sm font-semibold">রিট্রাই লজিক</p>
+            <p class="text-slate-500 text-xs mt-1">ভিন্ন index দিয়ে আবার চেষ্টা</p>
+          </div>
+        </div>
+        <div class="flex items-start gap-3 bg-white/[0.02] border border-white/5 rounded-xl p-4">
+          <div class="w-8 h-8 rounded-lg bg-cyan-500/15 flex items-center justify-center flex-shrink-0 mt-0.5">
+            <i class="bi bi-circle-half text-cyan-400 text-sm"></i>
+          </div>
+          <div>
+            <p class="text-white text-sm font-semibold">ডার্ক/লাইট মোড ডিটেকশন</p>
+            <p class="text-slate-500 text-xs mt-1">MutationObserver</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Live Preview: Basic -->
+      <div class="mb-6">
+        <div class="flex items-center gap-2 mb-3">
+          <i class="bi bi-broadcast text-brand-400"></i>
+          <span class="text-white font-semibold text-sm">Live Preview — Basic Config</span>
+          <span class="w-1.5 h-1.5 bg-red-500 rounded-full animate-pulse"></span>
+        </div>
+        <div class="preview-frame">
+          <span class="preview-label">v4.0 Basic</span>
+          <iframe id="iframe-v4-basic" class="preview-iframe" height="90"></iframe>
+        </div>
+      </div>
+
+      <!-- Live Preview: Full Config -->
+      <div class="mb-8">
+        <div class="flex items-center gap-2 mb-3">
+          <i class="bi bi-broadcast text-emerald-400"></i>
+          <span class="text-white font-semibold text-sm">Live Preview — Full Config (Rotation: 5s)</span>
+          <span class="w-1.5 h-1.5 bg-green-500 rounded-full animate-pulse"></span>
+        </div>
+        <div class="preview-frame" style="border-color: rgba(16, 185, 129, 0.15);">
+          <span class="preview-label" style="color: #10b981;">v4.0 Full</span>
+          <iframe id="iframe-v4-full" class="preview-iframe" height="90"></iframe>
+        </div>
+      </div>
+
+      <!-- Code: Basic -->
+      <div class="mb-4">
+        <p class="text-white font-semibold text-sm mb-2 flex items-center gap-2">
+          <i class="bi bi-code-slash text-brand-400"></i> বেসিক ব্যবহার
+        </p>
+        <div class="code-block">
+          <div class="code-header">
+            <div class="code-dots">
+              <span style="background:#ef4444"></span>
+              <span style="background:#fbbf24"></span>
+              <span style="background:#22c55e"></span>
+            </div>
+            <button class="copy-btn" onclick="copyCode('code-v4-basic')"><i class="bi bi-clipboard"></i> Copy</button>
+          </div>
+          <div class="code-body" id="code-v4-basic">&lt;<span class="tag">script</span>&gt;
+  <span class="prop">window</span>.<span class="fn">adsClickUrl</span> = <span class="str">"https://your-link.com"</span>;
+&lt;/<span class="tag">script</span>&gt;
+&lt;<span class="tag">script</span> <span class="attr">src</span>=<span class="str">"https://adscdn.pages.dev/ads-widget.v4.0.js"</span>
+  <span class="attr">defer</span>&gt;&lt;/<span class="tag">script</span>&gt;</div>
+        </div>
+      </div>
+
+      <!-- Code: Full Config -->
+      <div>
+        <p class="text-white font-semibold text-sm mb-2 flex items-center gap-2">
+          <i class="bi bi-gear-wide-connected text-emerald-400"></i> ফুল কনফিগারেশন
+        </p>
+        <div class="code-block">
+          <div class="code-header">
+            <div class="code-dots">
+              <span style="background:#ef4444"></span>
+              <span style="background:#fbbf24"></span>
+              <span style="background:#22c55e"></span>
+            </div>
+            <button class="copy-btn" onclick="copyCode('code-v4-full')"><i class="bi bi-clipboard"></i> Copy</button>
+          </div>
+          <div class="code-body" id="code-v4-full">&lt;<span class="tag">script</span>&gt;
+  <span class="prop">window</span>.<span class="fn">adsClickUrl</span>           = <span class="str">"https://your-link.com"</span>;
+  <span class="prop">window</span>.<span class="fn">adsTrackClickUrl</span>      = <span class="str">"https://your-server/track"</span>;
+  <span class="prop">window</span>.<span class="fn">adsTrackImpressionUrl</span>  = <span class="str">"https://your-server/impression"</span>;
+  <span class="prop">window</span>.<span class="fn">adsRefreshInterval</span>    = <span class="num">8</span>;
+  <span class="prop">window</span>.<span class="fn">adsRetryCount</span>         = <span class="num">3</span>;
+  <span class="prop">window</span>.<span class="fn">adsTheme</span>              = <span class="str">"auto"</span>;
+&lt;/<span class="tag">script</span>&gt;
+&lt;<span class="tag">script</span> <span class="attr">src</span>=<span class="str">"https://adscdn.pages.dev/ads-widget.v4.0.js"</span>
+  <span class="attr">defer</span>&gt;&lt;/<span class="tag">script</span>&gt;</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+
+  <!-- ═══════════════════════════════════════
+       COMPARISON TABLE
+       ═══════════════════════════════════════ -->
+  <section id="comparison" class="max-w-5xl mx-auto px-4 pb-20 reveal">
+    <div class="text-center mb-10">
+      <h2 class="text-3xl sm:text-4xl font-black text-white mb-3">Feature Comparison</h2>
+      <p class="text-slate-400">চারটি ভার্সনের সব ফিচার একনজরে তুলনা করুন</p>
+    </div>
+
+    <div class="glass-card overflow-hidden overflow-x-auto">
+      <table class="compare-table">
+        <thead>
+          <tr>
+            <th class="min-w-[180px]">Feature</th>
+            <th><span class="badge-v1 text-white text-xs px-2 py-0.5 rounded-full">v1.0</span></th>
+            <th><span class="badge-v2 text-white text-xs px-2 py-0.5 rounded-full">v2.0</span></th>
+            <th><span class="badge-v3 text-white text-xs px-2 py-0.5 rounded-full">v3.0</span></th>
+            <th><span class="badge-v4 text-white text-xs px-2 py-0.5 rounded-full">v4.0</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Architecture</td>
+            <td class="text-slate-500">iframe</td>
+            <td class="text-slate-500">iframe + wrap</td>
+            <td class="text-brand-400">Shadow DOM</td>
+            <td class="text-emerald-400">Shadow DOM</td>
+          </tr>
+          <tr>
+            <td>HTML Loading</td>
+            <td class="text-slate-500">iframe src</td>
+            <td class="text-slate-500">iframe src</td>
+            <td class="text-brand-400">fetch()</td>
+            <td class="text-emerald-400">fetch()</td>
+          </tr>
+          <tr>
+            <td>CSS Isolation</td>
+            <td><i class="bi bi-x-lg text-red-500"></i></td>
+            <td><i class="bi bi-x-lg text-red-500"></i></td>
+            <td><i class="bi bi-check-lg text-emerald-400"></i></td>
+            <td><i class="bi bi-check-lg text-emerald-400"></i></td>
+          </tr>
+          <tr>
+            <td>Responsive</td>
+            <td><i class="bi bi-x-lg text-red-500"></i></td>
+            <td><i class="bi bi-dash-lg text-amber-400"></i></td>
+            <td><i class="bi bi-check-lg text-emerald-400"></i></td>
+            <td><i class="bi bi-check-lg text-emerald-400"></i></td>
+          </tr>
+          <tr>
+            <td>Auto Height</td>
+            <td><i class="bi bi-x-lg text-red-500"></i></td>
+            <td><i class="bi bi-x-lg text-red-500"></i></td>
+            <td><i class="bi bi-check-lg text-emerald-400"></i></td>
+            <td><i class="bi bi-check-lg text-emerald-400"></i></td>
+          </tr>
+          <tr>
+            <td>Error Handling</td>
+            <td><i class="bi bi-x-lg text-red-500"></i></td>
+            <td><i class="bi bi-dash-lg text-amber-400"></i></td>
+            <td><i class="bi bi-check-lg text-emerald-400"></i></td>
+            <td><i class="bi bi-check-lg text-emerald-400"></i></td>
+          </tr>
+          <tr>
+            <td>Click Tracking</td>
+            <td><i class="bi bi-x-lg text-red-500"></i></td>
+            <td><i class="bi bi-x-lg text-red-500"></i></td>
+            <td><i class="bi bi-x-lg text-red-500"></i></td>
+            <td><i class="bi bi-check-lg text-emerald-400"></i></td>
+          </tr>
+          <tr>
+            <td>Impression Tracking</td>
+            <td><i class="bi bi-x-lg text-red-500"></i></td>
+            <td><i class="bi bi-x-lg text-red-500"></i></td>
+            <td><i class="bi bi-x-lg text-red-500"></i></td>
+            <td><i class="bi bi-check-lg text-emerald-400"></i></td>
+          </tr>
+          <tr>
+            <td>Ad Rotation</td>
+            <td><i class="bi bi-x-lg text-red-500"></i></td>
+            <td><i class="bi bi-x-lg text-red-500"></i></td>
+            <td><i class="bi bi-x-lg text-red-500"></i></td>
+            <td><i class="bi bi-check-lg text-emerald-400"></i></td>
+          </tr>
+          <tr>
+            <td>Session Duplicate Avoid</td>
+            <td><i class="bi bi-x-lg text-red-500"></i></td>
+            <td><i class="bi bi-x-lg text-red-500"></i></td>
+            <td><i class="bi bi-x-lg text-red-500"></i></td>
+            <td><i class="bi bi-check-lg text-emerald-400"></i></td>
+          </tr>
+          <tr>
+            <td>Retry Logic</td>
+            <td><i class="bi bi-x-lg text-red-500"></i></td>
+            <td><i class="bi bi-x-lg text-red-500"></i></td>
+            <td><i class="bi bi-x-lg text-red-500"></i></td>
+            <td><i class="bi bi-check-lg text-emerald-400"></i></td>
+          </tr>
+          <tr>
+            <td>Dark/Light Mode</td>
+            <td><i class="bi bi-x-lg text-red-500"></i></td>
+            <td><i class="bi bi-x-lg text-red-500"></i></td>
+            <td><i class="bi bi-x-lg text-red-500"></i></td>
+            <td><i class="bi bi-check-lg text-emerald-400"></i></td>
+          </tr>
+          <tr>
+            <td>ARIA / A11y</td>
+            <td><i class="bi bi-x-lg text-red-500"></i></td>
+            <td><i class="bi bi-dash-lg text-amber-400"></i></td>
+            <td><i class="bi bi-check-lg text-emerald-400"></i></td>
+            <td><i class="bi bi-check-lg text-emerald-400"></i></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+
+  <!-- ═══════════════════════════════════════
+       QUICK START CODE
+       ═══════════════════════════════════════ -->
+  <section id="code" class="max-w-4xl mx-auto px-4 pb-20 reveal">
+    <div class="text-center mb-10">
+      <h2 class="text-3xl sm:text-4xl font-black text-white mb-3">Quick Start</h2>
+      <p class="text-slate-400">মাত্র ২ লাইনে আপনার সাইটে যোগ করুন</p>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div class="code-block">
+        <div class="code-header">
+          <span class="text-slate-400 text-xs font-semibold">Basic</span>
+          <button class="copy-btn" onclick="copyCode('code-qs-basic')"><i class="bi bi-clipboard"></i> Copy</button>
+        </div>
+        <div class="code-body" id="code-qs-basic" style="font-size:12px;">&lt;<span class="tag">script</span>&gt;
+  <span class="prop">window</span>.<span class="fn">adsClickUrl</span> = <span class="str">"https://your-link.com"</span>;
+&lt;/<span class="tag">script</span>&gt;
+&lt;<span class="tag">script</span> <span class="attr">src</span>=<span class="str">"https://adscdn.pages.dev/ads-widget.v4.0.js"</span>
+  <span class="attr">defer</span>&gt;&lt;/<span class="tag">script</span>&gt;</div>
+      </div>
+
+      <div class="code-block">
+        <div class="code-header">
+          <span class="text-slate-400 text-xs font-semibold">Full Config</span>
+          <button class="copy-btn" onclick="copyCode('code-qs-full')"><i class="bi bi-clipboard"></i> Copy</button>
+        </div>
+        <div class="code-body" id="code-qs-full" style="font-size:12px;">&lt;<span class="tag">script</span>&gt;
+  <span class="prop">window</span>.<span class="fn">adsClickUrl</span>           = <span class="str">"https://your-link.com"</span>;
+  <span class="prop">window</span>.<span class="fn">adsTrackClickUrl</span>      = <span class="str">"https://your-server/track"</span>;
+  <span class="prop">window</span>.<span class="fn">adsTrackImpressionUrl</span>  = <span class="str">"https://your-server/impression"</span>;
+  <span class="prop">window</span>.<span class="fn">adsRefreshInterval</span>    = <span class="num">8</span>;
+  <span class="prop">window</span>.<span class="fn">adsRetryCount</span>         = <span class="num">3</span>;
+  <span class="prop">window</span>.<span class="fn">adsTheme</span>              = <span class="str">"auto"</span>;
+&lt;/<span class="tag">script</span>&gt;
+&lt;<span class="tag">script</span> <span class="attr">src</span>=<span class="str">"https://adscdn.pages.dev/ads-widget.v4.0.js"</span>
+  <span class="attr">defer</span>&gt;&lt;/<span class="tag">script</span>&gt;</div>
+      </div>
+    </div>
+  </section>
+
+
+  <!-- ═══════════════════════════════════════
+       CTA
+       ═══════════════════════════════════════ -->
+  <section class="max-w-4xl mx-auto px-4 pb-20 reveal">
+    <div class="glass-card p-8 sm:p-12 text-center" style="border-color: rgba(6, 182, 212, 0.15);">
+      <div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-brand-400 to-brand-600 flex items-center justify-center mx-auto mb-6">
+        <i class="bi bi-rocket-takeoff text-white text-2xl"></i>
+      </div>
+      <h2 class="text-2xl sm:text-3xl font-black text-white mb-3">আজই ব্যবহার শুরু করুন</h2>
+      <p class="text-slate-400 text-base sm:text-lg max-w-lg mx-auto mb-8">
+        মাত্র ২ লাইন কোড দিয়ে আপনার ওয়েবসাইটে প্রোডাকশন-লেভেল অ্যাড উইজেট যোগ করুন।
+      </p>
+      <div class="flex flex-wrap justify-center gap-4">
+        <a href="https://adscdn.pages.dev" target="_blank" rel="noopener"
+           class="inline-flex items-center gap-2 bg-gradient-to-r from-brand-500 to-brand-600 hover:from-brand-400 hover:to-brand-500 text-white font-bold px-8 py-3.5 rounded-xl transition-all shadow-lg shadow-brand-500/25 hover:shadow-brand-500/40 text-sm">
+          <i class="bi bi-globe2"></i> Live Site দেখুন
+        </a>
+      </div>
+    </div>
+  </section>
+
+
+  <!-- ═══════════════════════════════════════
+       FOOTER
+       ═══════════════════════════════════════ -->
+  <footer class="border-t border-white/5 py-8 px-4">
+    <div class="max-w-4xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
+      <div class="flex items-center gap-2 text-slate-500 text-sm">
+        <i class="bi bi-megaphone-fill text-brand-600"></i>
+        <span>Ads Widget Demo &copy; 2025</span>
+      </div>
+      <div class="flex items-center gap-4 text-slate-500 text-sm">
+        <a href="https://adscdn.pages.dev" target="_blank" rel="noopener" class="hover:text-brand-400 transition-colors">adscdn.pages.dev</a>
+        <span class="text-slate-700">|</span>
+        <span>Shadow DOM + fetch()</span>
+      </div>
+    </div>
+  </footer>
+
+
+  <!-- ═══════════════════════════════════════
+       TOAST
+       ═══════════════════════════════════════ -->
+  <div class="toast" id="toast"><i class="bi bi-check-circle me-2"></i> Code copied!</div>
+
+
+  <!-- ═══════════════════════════════════════
+       MAIN SCRIPT — LOAD PREVIEWS VIA IFRAMES
+       প্রতিটি ভার্সন আলাদা iframe এ লোড হয়
+       যাতে global config conflict না হয়।
+       ═══════════════════════════════════════ -->
+  <script>
+  (function () {
+    "use strict";
+
+    /* ── Base URL: demo.html যেই path এ আছে সেটাই base ── */
+    var base = (function () {
+      var path = location.pathname;
+      if (path.charAt(path.length - 1) !== "/") {
+        path = path.substring(0, path.lastIndexOf("/") + 1);
+      }
+      return location.origin + path;
+    })();
+
+    /* ── srcdoc template builder ── */
+    function buildSrcdoc(config, widgetFile) {
+      var lines = [];
+      lines.push("<!DOCTYPE html><html><head><meta charset='UTF-8'>");
+      lines.push("<style>");
+      lines.push("  * { margin: 0; padding: 0; box-sizing: border-box; }");
+      lines.push("  body { background: transparent; min-height: 60px; }");
+      lines.push("</style></head><body>");
+      lines.push("<script>");
+      /* Config */
+      for (var key in config) {
+        if (config.hasOwnProperty(key)) {
+          var val = config[key];
+          if (typeof val === "string") {
+            lines.push("  window." + key + " = '" + val.replace(/'/g, "\\'") + "';");
+          } else {
+            lines.push("  window." + key + " = " + val + ";");
+          }
+        }
+      }
+      lines.push("<\/script>");
+      lines.push("<script src='" + base + widgetFile + "' defer><\/script>");
+      lines.push("</body></html>");
+      return lines.join("\n");
+    }
+
+    /* ── v1.0 ── */
+    var v1 = document.getElementById("iframe-v1");
+    if (v1) v1.srcdoc = buildSrcdoc(
+      { adsClickUrl: "https://adscdn.pages.dev" },
+      "ads-widget.v1.0.js"
+    );
+
+    /* ── v2.0 ── */
+    var v2 = document.getElementById("iframe-v2");
+    if (v2) v2.srcdoc = buildSrcdoc(
+      { adsClickUrl: "https://adscdn.pages.dev" },
+      "ads-widget.v2.0.js"
+    );
+
+    /* ── v3.0 ── */
+    var v3 = document.getElementById("iframe-v3");
+    if (v3) v3.srcdoc = buildSrcdoc(
+      { adsClickUrl: "https://adscdn.pages.dev" },
+      "ads-widget.v3.0.js"
+    );
+
+    /* ── v4.0 Basic (rotation off) ── */
+    var v4b = document.getElementById("iframe-v4-basic");
+    if (v4b) v4b.srcdoc = buildSrcdoc(
+      {
+        adsClickUrl: "https://adscdn.pages.dev",
+        adsBasePath: base,
+        adsRefreshInterval: 0,
+        adsRetryCount: 2,
+        adsTheme: "dark"
+      },
+      "ads-widget.v4.0.js"
+    );
+
+    /* ── v4.0 Full (rotation on, 5s) ── */
+    var v4f = document.getElementById("iframe-v4-full");
+    if (v4f) v4f.srcdoc = buildSrcdoc(
+      {
+        adsClickUrl: "https://adscdn.pages.dev",
+        adsBasePath: base,
+        adsTrackClickUrl: "",
+        adsTrackImpressionUrl: "",
+        adsRefreshInterval: 5,
+        adsRetryCount: 3,
+        adsTheme: "auto"
+      },
+      "ads-widget.v4.0.js"
+    );
+  })();
+  </script>
+
+
+  <!-- ═══════════════════════════════════════
+       UTILITY SCRIPTS
+       ═══════════════════════════════════════ -->
+  <script>
+  /* ── Copy to clipboard ── */
+  function copyCode(id) {
+    var el = document.getElementById(id);
+    if (!el) return;
+    var text = el.textContent || el.innerText;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(showToast).catch(fallbackCopy);
+    } else {
+      fallbackCopy();
+    }
+    function fallbackCopy() {
+      var ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.cssText = "position:fixed;opacity:0;";
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand("copy");
+      document.body.removeChild(ta);
+      showToast();
+    }
+  }
+
+  function showToast() {
+    var toast = document.getElementById("toast");
+    toast.classList.add("show");
+    setTimeout(function () { toast.classList.remove("show"); }, 2000);
+  }
+
+  /* ── Scroll reveal ── */
+  (function () {
+    var reveals = document.querySelectorAll(".reveal");
+    if (!reveals.length) return;
+    if ("IntersectionObserver" in window) {
+      var observer = new IntersectionObserver(function (entries) {
+        entries.forEach(function (entry) {
+          if (entry.isIntersecting) {
+            entry.target.classList.add("visible");
+            observer.unobserve(entry.target);
+          }
+        });
+      }, { threshold: 0.1, rootMargin: "0px 0px -40px 0px" });
+      reveals.forEach(function (el) { observer.observe(el); });
+    } else {
+      reveals.forEach(function (el) { el.classList.add("visible"); });
+    }
+  })();
+
+  /* ── Smooth scroll ── */
+  document.querySelectorAll('a[href^="#"]').forEach(function (a) {
+    a.addEventListener("click", function (e) {
+      var target = document.querySelector(this.getAttribute("href"));
+      if (target) {
+        e.preventDefault();
+        target.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+    });
+  });
+
+  /* ═══════════════════════════════════════
+     THEME TOGGLE (Dark / Light)
+     ═══════════════════════════════════════ */
+  (function () {
+    var STORAGE_KEY = "ads-widget-theme";
+    var html = document.documentElement;
+    var toggleBtn = document.getElementById("themeToggle");
+
+    function getCurrentTheme() {
+      return html.getAttribute("data-theme") || "dark";
+    }
+
+    function setTheme(theme, animate) {
+      if (animate) {
+        html.classList.add("transitioning");
+        setTimeout(function () { html.classList.remove("transitioning"); }, 400);
+      }
+      html.setAttribute("data-theme", theme);
+      try { localStorage.setItem(STORAGE_KEY, theme); } catch (e) { /* ignore */ }
+
+      var iconClass = theme === "light" ? "bi bi-sun-fill" : "bi bi-moon-stars-fill";
+      if (toggleBtn) {
+        var icon = toggleBtn.querySelector("i");
+        if (icon) icon.className = iconClass;
+        toggleBtn.setAttribute("aria-checked", theme === "light" ? "true" : "false");
+      }
+    }
+
+    if (toggleBtn) {
+      toggleBtn.addEventListener("click", function () {
+        var next = getCurrentTheme() === "dark" ? "light" : "dark";
+        setTheme(next, true);
+      });
+    }
+
+    /* Sync initial icon state */
+    (function () {
+      var current = getCurrentTheme();
+      if (toggleBtn) {
+        var icon = toggleBtn.querySelector("i");
+        if (icon) icon.className = current === "light" ? "bi bi-sun-fill" : "bi bi-moon-stars-fill";
+        toggleBtn.setAttribute("aria-checked", current === "light" ? "true" : "false");
+      }
+    })();
+  })();
+  </script>
+
+</body>
+</html>
